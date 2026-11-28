@@ -19,7 +19,16 @@ The system analyzes the downstream impact of approved business decisions on work
 
 ### 📁 `backend/app/` (Application Source)
 
-#### Core & Domain (`backend/app/core/`)
+#### Database & Persistence (`backend/app/db.py`, `backend/app/repo.py`) *(P3)*
+- **[`backend/app/db.py`](file:///backend/app/db.py)**
+  - *Handles:* SQLite setup with WAL mode, foreign keys, 30s busy timeout, and raw transaction management (`isolation_level=None`).
+  - *Key functions:* `connect(path=None)`, `tx(conn)` context manager (BEGIN IMMEDIATE / COMMIT / ROLLBACK), `get_db()` FastAPI dependency, `init_db(conn)`, `reset_derived(conn)`.
+  - *Schema (10 tables + counters):* `employees`, `work_items`, `dependencies`, `decisions`, `decision_impacts`, `decision_excluded`, `notifications`, `action_logs`, `audit_logs`, `review_queue`, `counters`. Triggers prevent UPDATE/DELETE on `audit_logs`.
+- **[`backend/app/repo.py`](file:///backend/app/repo.py)**
+  - *Handles:* Thin SQL helpers returning dicts/Pydantic models. No business logic, no ORM.
+  - *Key functions:* `load_org_rows`, `get_employee`, `list_employees`, `list_work_items`, `list_dependencies`, `insert_decision`, `get_decision`, `list_decisions`, `update_decision`, `next_id`, `append_audit`, `list_audit`, `save_impact`, `load_impact`, `insert_notification` (with idempotency check), `get_notification`, `list_notifications`, `update_notification`, `insert_action_log`, `insert_review`, `list_reviews`, `now_iso()`.
+
+#### Core & Ingest (`backend/app/core/`)
 - **[`backend/app/core/ingest.py`](file:///backend/app/core/ingest.py)**
   - *Handles:* Loading Excel workbook (`data/PS02_Ripple_Effect.xlsx`) via pandas/openpyxl, parsing 5 sheets into Pydantic models, building graph index (`prerequisite -> [dependents]`), referential integrity checks (`validate_org`).
   - *Key functions:* `Org.load(path)`, `validate_org(org)`.
@@ -37,69 +46,56 @@ The system analyzes the downstream impact of approved business decisions on work
   - *Handles:* Leakage-safe 80/20 train/holdout split (48 dev / 12 holdout) keeping reversal chains together.
 
 #### Services Layer (`backend/app/services/`)
+- **[`backend/app/services/importer.py`](file:///backend/app/services/importer.py)** *(P3)*
+  - *Handles:* Workbook import logic. Validates workbook before touching DB (`validate_org`); raises 422 `import_blocked` on validation error. Wipes derived state and loads org + 60 decisions (`processed=0`, `imported_status=status`) atomically in one transaction. Invalidates Org cache.
+- **[`backend/app/services/orgcache.py`](file:///backend/app/services/orgcache.py)** *(Updated P3)*
+  - *Handles:* Cached `Org` instances built from DB rows (Option (a)). Cache key `(db_path, import_counter)` invalidated on import or reset via `invalidate()`. Contains fallback `workbook_employees()` for mock mode.
 - **[`backend/app/services/mock.py`](file:///backend/app/services/mock.py)** *(P2)*
-  - *Handles:* Mock API router and lazy fixture loader `fx(name)`. Serves all endpoints in `contracts/API_CONTRACT.md` from `contracts/fixtures/*.json`. Supports test error triggers (`__mock_invalid__` -> 409, `__mock_forbidden__` -> 403).
-  - *Key exports:* `mock_public_router`, `mock_router`, `employees_by_id()`.
+  - *Handles:* Mock API router serving all endpoints in `contracts/API_CONTRACT.md` from `contracts/fixtures/*.json`. Supports test error triggers (`__mock_invalid__` -> 409, `__mock_forbidden__` -> 403).
 - **[`backend/app/services/auth.py`](file:///backend/app/services/auth.py)**
-  - *Handles:* Swappable employee directory (`set_directory(fn)`). Provides FastAPI dependency `require_user(X-User)` verifying known employees and raising 401 `ApiError`.
+  - *Handles:* Swappable employee directory (`set_directory(fn)`). Provides FastAPI dependency `require_user(X-User)` verifying known employees and raising 401 `ApiError`. Connected to DB by `main.py`.
 - **[`backend/app/services/errors.py`](file:///backend/app/services/errors.py)**
   - *Handles:* `ApiError` exception and standard JSON envelope `error_body(code, message, details)`.
-- **[`backend/app/services/orgcache.py`](file:///backend/app/services/orgcache.py)**
-  - *Handles:* LRU-cached access to workbook `Org` to decouple routers from file loading and avoid circular imports.
 - **[`backend/app/services/decisions.py`](file:///backend/app/services/decisions.py)**
   - *Handles:* High-level decision service. Currently contains `get_decision_detail(decision_id, viewer_id)` stub (raises `NotImplementedError`, filled in Prompt 4).
 
 #### API Routers (`backend/app/api/`)
 Auto-discovered by `app/main.py`. Any file exposing `router` is mounted with `X-User` auth; `public_router` is mounted without auth.
-- **[`backend/app/api/org.py`](file:///backend/app/api/org.py)**: `GET /api/health` (public), `GET /api/employees` (public, returns 30 workbook employees).
+- **[`backend/app/api/admin.py`](file:///backend/app/api/admin.py)**: `POST /api/import` accepts optional file upload to reseed DB.
+- **[`backend/app/api/org.py`](file:///backend/app/api/org.py)**: `GET /api/health` (public), `GET /api/employees` (public, reads DB via `repo.list_employees` with workbook fallback).
 - **[`backend/app/api/decisions.py`](file:///backend/app/api/decisions.py)**: Placeholder router for decision CRUD/approval/reversal (Prompt 4).
 - **[`backend/app/api/notifications.py`](file:///backend/app/api/notifications.py)**: Placeholder router for recipient notification feed & transitions (Prompt 4).
 - **[`backend/app/api/audit.py`](file:///backend/app/api/audit.py)**: Placeholder router for audit logs (Prompt 4).
-- **[`backend/app/api/admin.py`](file:///backend/app/api/admin.py)**: Placeholder router for benchmark runner and DB reset (Prompt 6).
 - *Note on `api/ai.py`:* Owned by B3 (LLM interpreter). Do NOT touch or overwrite.
 
 #### Main Application (`backend/app/main.py`)
 - **[`backend/app/main.py`](file:///backend/app/main.py)**
   - *Handles:* FastAPI factory `create_app()`, CORS for `http://localhost:5173`, exception handlers, and auto-discovery.
-  - *Mock branch:* When `MOCK_API == "1"`, bypasses real routers and mounts `mock_public_router` + `mock_router`.
+  - *DB Auto-Seeding:* On non-mock startup, calls `ensure_seeded()` (creates schema and imports default workbook if employees table is empty).
+  - *Mock branch:* When `MOCK_API == "1"`, bypasses real routers and mounts `mock_public_router` + `mock_router` without touching SQLite.
 
 ---
 
 ### 📁 Contracts & Fixtures (`contracts/`)
 - **[`contracts/API_CONTRACT.md`](file:///contracts/API_CONTRACT.md)**: API specification for all 22 endpoints across P0/P1/P2/B3.
-- **`contracts/fixtures/*.json`**: 23 canonical fixture files:
-  - `employees.json`, `import_report.json`, `org_summary.json`, `dashboard.json`
-  - `graph_P008_as_E012.json`, `interpret_ok.json`, `interpret_needs_clarification.json`
-  - `decision_detail_draft_created.json`, `decision_detail_B010_reversal_E030.json`, `decision_detail_B008_decider_E030_after_reversal.json`, `decision_detail_B008_internal_viewer_E012.json`, `decision_preview_draft.json`
-  - `decisions_list_as_E012.json`, `explain_response.json`
-  - `notifications_B008_before_reversal.json`, `notifications_mine_E012.json`, `notification_transition_response.json`
-  - `audit_B008_B010_as_decider.json`, `audit_B008_B010_as_E012.json`, `benchmark_holdout_example.json`
-  - `error_invalid_transition.json`, `error_forbidden.json`, `error_unauthenticated.json` (the 23rd extra fixture file).
-- **[`tools/make_fixtures.py`](file:///tools/make_fixtures.py)**: Deterministic generator for all 23 fixtures.
+- **`contracts/fixtures/*.json`**: 23 canonical fixture files generated by [`tools/make_fixtures.py`](file:///tools/make_fixtures.py).
 
 ---
 
 ### 📁 `backend/tests/` (Test Suite)
-- **[`backend/tests/test_api_contract.py`](file:///backend/tests/test_api_contract.py)** *(P2)*: 26 tests verifying every fixture file validates against its Pydantic model via `TypeAdapter`, every mock endpoint returns matching fixtures/status codes (201 for POST `/api/decisions`), and error triggers work.
+- **[`backend/tests/conftest.py`](file:///backend/tests/conftest.py)** *(P3)*: Session-scoped template DB fixture + function-scoped isolated DB fixture (`db_env`), providing fast and clean database tests.
+- **[`backend/tests/test_api_db.py`](file:///backend/tests/test_api_db.py)** *(P3)*: 9 tests for SQLite schema, append-only audit trigger, notification idempotency, atomic workbook import, corrupt workbook 422 rejection, and DB-backed auth.
+- **[`backend/tests/test_api_contract.py`](file:///backend/tests/test_api_contract.py)**: 26 contract & fixture validation tests.
 - **[`backend/tests/test_engine.py`](file:///backend/tests/test_engine.py)**: 13 unit tests covering R1–R5, idempotency, cycle safety, dangling references, and baseline metrics.
 - **[`backend/tests/test_api_skeleton.py`](file:///backend/tests/test_api_skeleton.py)**: 7 integration tests for health, employee listing, X-User auth enforcement, error envelope formats, CORS preflight, and router discovery.
 - **[`backend/pytest.ini`](file:///backend/pytest.ini)**: Pytest root config.
 
 ---
 
-### 📁 Data & Configuration
-- **`data/PS02_Ripple_Effect.xlsx`**: Authoritative Excel dataset.
-- **`Makefile`**: Standard shortcuts (`make mock` to run MOCK_API=1 server, `make test` to run pytest).
-- **`docs/PROGRESS.md`**: Implementation roadmap checklist (P1 and P2 completed).
-- **`requirements.txt`**: Project dependencies.
-- **`.env.example`**: Config keys (`MOCK_API`, `LLM_ENABLED`, `LLM_PROVIDER`, `LLM_API_KEY`, `DB_PATH`).
-
----
-
 ## 3. Standard Developer & AI Workflow Commands
 
 ```bash
-# 1. Run all 46 tests
+# 1. Run all 55 tests
 make test
 # (or: cd backend && python -m pytest -q)
 
@@ -107,8 +103,11 @@ make test
 make mock
 # (or: cd backend && MOCK_API=1 uvicorn app.main:app --port 8000)
 
-# 3. Test API with auth
-curl -H "X-User: E012" http://localhost:8000/api/decisions
+# 3. Run API with SQLite Database
+cd backend && uvicorn app.main:app --port 8000
+
+# 4. Import / reseed workbook via API
+curl -X POST -H "X-User: E001" http://localhost:8000/api/import
 ```
 
 ## 4. Role Boundaries & Editing Rules

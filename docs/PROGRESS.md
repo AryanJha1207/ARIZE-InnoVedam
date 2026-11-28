@@ -19,7 +19,16 @@
   - Error triggers (`__mock_invalid__` -> 409, `__mock_forbidden__` -> 403)
   - `Makefile` with `mock` and `test` targets
   - 46 tests green (13 engine + 7 skeleton + 26 contract & fixture validation tests)
-- [ ] **P3 — SQLite persistence, repository layer**
+- [x] **P3 — SQLite persistence, repository layer, POST /api/import, DB-backed auth**
+  - `backend/app/db.py`: schema DDL (10 tables, triggers, indexes, counters), WAL mode, `connect()`, `tx()`, `reset_derived()`
+  - `backend/app/repo.py`: thin SQL helpers for org, decisions, impacts, notifications, audit logs, counters, reviews
+  - `backend/app/services/importer.py`: `import_workbook(conn, file_bytes)` with pre-import validation (422 `import_blocked`) and atomic reset/import
+  - `backend/app/services/orgcache.py`: `get_org(conn)` constructs B1 `Org` from DB rows (Option (a)); cache invalidated on import/reset
+  - `backend/app/api/admin.py`: `POST /api/import` endpoint accepting optional file upload
+  - `backend/app/api/org.py`: `GET /api/employees` DB-backed with workbook fallback
+  - `backend/app/main.py`: auto-seeds database on startup if empty; wires `X-User` directory to DB
+  - `backend/tests/conftest.py`: session template and function-scoped isolated DBs for testing
+  - 55 tests green (13 engine + 7 skeleton + 26 contract + 9 DB/repo tests)
 - [ ] **P4 — Decision detail, impact endpoints**
 - [ ] **P5 — Interpretation layer**
 - [ ] **P6 — Benchmark runner**
@@ -39,3 +48,9 @@ Built: `schemas.py`, `core/ingest.py`, `engine.py`, `split.py`, `test_engine.py`
 P2 done: Mock mode live with `MOCK_API=1`.
 Built: `services/mock.py`, `tools/make_fixtures.py`, `contracts/fixtures/*.json` (23 files), `contracts/API_CONTRACT.md`, `Makefile`, `tests/test_api_contract.py`.
 46 tests pass. Mock mode returns all fixtures with status 200/201/401/403/409.
+
+### P3 — 2026-11-28
+P3 done: SQLite schema, repository layer, `POST /api/import`, DB-backed auth.
+Built: `db.py`, `repo.py`, `services/importer.py`, `tests/test_api_db.py`, `tests/conftest.py`.
+Org build choice: Option (a) — directly reconstructed from DB rows in `orgcache.get_org`.
+55 tests pass. Verified 54 Approved / 6 Draft decisions, audit count 0, append-only triggers, idempotency UNIQUE constraints.

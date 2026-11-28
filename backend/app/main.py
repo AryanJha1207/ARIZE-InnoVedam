@@ -12,15 +12,34 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import api as api_pkg
+from app import db, repo
 from app.services import auth
 from app.services.errors import ApiError, error_body
 
 
 def _wire_directory() -> None:
-    """Set up the employee directory from the workbook."""
-    from app.services.orgcache import workbook_employees
-    employees_by_id = workbook_employees()
-    auth.set_directory(lambda eid: employees_by_id.get(eid))
+    """Set up the employee directory from the database."""
+    def _db_get_employee(eid: str):
+        conn = db.connect()
+        try:
+            return repo.get_employee(conn, eid)
+        finally:
+            conn.close()
+
+    auth.set_directory(_db_get_employee)
+
+
+def ensure_seeded() -> None:
+    """Initialize DB and seed with default workbook if empty."""
+    conn = db.connect()
+    try:
+        db.init_db(conn)
+        emps = repo.list_employees(conn)
+        if not emps:
+            from app.services.importer import import_workbook
+            import_workbook(conn, None)
+    finally:
+        conn.close()
 
 
 def create_app() -> FastAPI:
@@ -65,7 +84,7 @@ def create_app() -> FastAPI:
     async def _any(_, e):
         return JSONResponse(error_body("internal_error", "Unexpected server error"), status_code=500)
 
-    # Mock mode branch
+    # Mock mode branch (never touches DB)
     if os.getenv("MOCK_API") == "1":
         from app.services import mock
         auth.set_directory(mock.employees_by_id().get)
@@ -73,7 +92,10 @@ def create_app() -> FastAPI:
         app.include_router(mock.mock_router, dependencies=[Depends(auth.require_user)])
         return app
 
-    # Wire employee directory (prompt 3 replaces this with the DB; prompt 2 adds mock mode)
+    # Ensure database is initialized and seeded
+    ensure_seeded()
+
+    # Wire employee directory to DB
     _wire_directory()
 
     # Auto-discover routers from app.api package

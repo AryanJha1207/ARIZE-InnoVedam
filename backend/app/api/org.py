@@ -1,6 +1,12 @@
 """Public and authenticated org routes."""
-from fastapi import APIRouter
+from __future__ import annotations
 
+import sqlite3
+
+from fastapi import APIRouter, Depends
+
+from app import repo
+from app.db import get_db
 from app.schemas import Employee
 from app.services.orgcache import workbook_employee_list
 
@@ -14,5 +20,8 @@ def health():
 
 
 @public_router.get("/employees", response_model=list[Employee])
-def list_employees():
-    return workbook_employee_list()
+def list_employees(db: sqlite3.Connection = Depends(get_db)):
+    emps = repo.list_employees(db)
+    if not emps:
+        return workbook_employee_list()
+    return emps
