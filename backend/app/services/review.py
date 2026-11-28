@@ -90,7 +90,7 @@ def build_review_items(
         return []
 
     # Must also have clearance
-    if not visibility.can_view(viewer, dec_vis):
+    if not visibility.viewer_can_view_decision(decision_row, viewer, org):
         return []
 
     rows = list_reviews(conn, decision_id=decision_id)

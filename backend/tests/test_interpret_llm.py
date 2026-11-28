@@ -5,7 +5,6 @@ from types import SimpleNamespace
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from google.genai import errors as genai_errors
 
 from app.api import ai as ai_router
 from app.interpret._compat import (
@@ -19,6 +18,15 @@ from app.llm import explain as explain_mod
 from app.llm import polish as polish_mod
 from app.schemas import ImpactItem
 from tests.fixtures.workbook_data import load_mock_org
+
+
+class FakeAPIError(Exception):
+    def __init__(self, code: int, payload: dict):
+        self.code = code
+        super().__init__(payload)
+
+
+genai_errors = SimpleNamespace(APIError=FakeAPIError)
 
 
 def _sample_redacted_content() -> NotificationContent:
@@ -57,7 +65,15 @@ def _patch_gemini_client(monkeypatch, side_effect_or_fn):
             self.init_kwargs = kwargs
             self.models = FakeModels()
 
-    monkeypatch.setattr(adapter_mod.genai, "Client", FakeClient)
+    sdk = (
+        SimpleNamespace(Client=FakeClient),
+        genai_errors,
+        SimpleNamespace(
+            HttpOptions=lambda **kwargs: SimpleNamespace(**kwargs),
+            GenerateContentConfig=lambda **kwargs: SimpleNamespace(**kwargs),
+        ),
+    )
+    monkeypatch.setattr(adapter_mod, "_load_gemini_sdk", lambda: sdk)
     return calls
 
 
@@ -79,6 +95,14 @@ def test_gemini_disabled_missing_key_and_unsupported_provider(monkeypatch) -> No
     monkeypatch.setenv("LLM_PROVIDER", "openai")
     assert adapter_mod.call_llm_text("hi") is None
     assert calls == []
+
+
+def test_gemini_sdk_is_optional(monkeypatch) -> None:
+    monkeypatch.setenv("LLM_ENABLED", "1")
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(adapter_mod, "_load_gemini_sdk", lambda: None)
+    assert adapter_mod.call_llm_text("offline") is None
 
 
 def test_gemini_provider_text_and_json_success(monkeypatch) -> None:
@@ -189,9 +213,30 @@ def test_polish_offline_fallback_and_postcheck(monkeypatch) -> None:
     )
     assert polish_mod.polish_message(content) == content.message
 
+    monkeypatch.setattr(
+        polish_mod,
+        "call_llm_text",
+        lambda _prompt: "W074 is critical and overdue.",
+    )
+    assert polish_mod.polish_message(content) == content.message
+
     clean = "Action needed on W074 (Launch assets): review with your manager."
     monkeypatch.setattr(polish_mod, "call_llm_text", lambda _prompt: clean)
     assert polish_mod.polish_message(content) == clean
+
+    # B2 passes the shared notification shape (`items`), not B1's internal
+    # `your_items` shape. Polishing must preserve every recipient work item.
+    shared_shape = {
+        "redacted": True,
+        "items": [item.model_dump() for item in content.your_items],
+        "message": content.message,
+    }
+    monkeypatch.setattr(
+        polish_mod,
+        "call_llm_text",
+        lambda _prompt: "Action needed. Please review with your manager.",
+    )
+    assert polish_mod.polish_message(shared_shape) == content.message
 
 
 def test_explain_offline_template_full_and_restricted(monkeypatch) -> None:
@@ -233,6 +278,116 @@ def test_explain_offline_template_full_and_restricted(monkeypatch) -> None:
     assert "W080" not in resp.summary
     assert explain_mod.explain_impact(restricted_detail) == resp.summary
 
+    # Restricted summaries stay on the filtered deterministic data even when
+    # the provider is enabled and would otherwise invent hidden details.
+    monkeypatch.setenv("LLM_ENABLED", "1")
+    monkeypatch.setattr(
+        explain_mod,
+        "call_llm_text",
+        lambda _prompt: "A Suspend decision affects W080 and W074.",
+    )
+    restricted = explain_mod.explain_impact_with_source(restricted_detail)
+    assert "Suspend" not in restricted.summary
+    assert "W080" not in restricted.summary
+
+
+def test_explain_rejects_model_added_ids(monkeypatch) -> None:
+    detail = DecisionDetail(
+        decision_id="D123",
+        timestamp="2026-10-01T00:00:00",
+        program_id="P008",
+        root_work_id="W074",
+        decider_id="E030",
+        decision_type="Reschedule",
+        status="Approved",
+        visibility="Internal",
+        decision_text="Move the launch assets",
+        impacts=[
+            ImpactItem(
+                work_id="W074",
+                depth=0,
+                kind="root",
+                path=["W074"],
+                owner_id="E012",
+                work_status="Open",
+                notify_owner=True,
+                reason="Root item",
+            )
+        ],
+    )
+    monkeypatch.setattr(
+        explain_mod,
+        "call_llm_text",
+        lambda _prompt: "Decision D123 also affects W999.",
+    )
+    result = explain_mod.explain_impact_with_source(detail)
+    assert "W999" not in result.summary
+
+
+def test_ai_router_explain_uses_filtered_service_detail(monkeypatch) -> None:
+    app = FastAPI()
+    app.include_router(ai_router.router)
+    client = TestClient(app)
+    seen: list[tuple[str, str]] = []
+
+    detail = DecisionDetail(
+        decision_id="B008",
+        timestamp="2026-09-22 11:00:00",
+        program_id="P008",
+        root_work_id="REDACTED",
+        decider_id="REDACTED",
+        decision_type="Other",
+        status="Reversed",
+        visibility="Confidential",
+        decision_text="Confidential decision",
+        impacts=[],
+    )
+
+    def get_detail(decision_id: str, viewer_id: str):
+        seen.append((decision_id, viewer_id))
+        return detail
+
+    monkeypatch.setattr("app.services.decisions.get_decision_detail", get_detail)
+    unauth = client.post("/api/decisions/B008/explain")
+    assert unauth.status_code == 401
+    response = client.post(
+        "/api/decisions/B008/explain", headers={"X-User": "E012"}
+    )
+    assert response.status_code == 200
+    assert response.json()["decision_id"] == "B008"
+    assert seen == [("B008", "E012")]
+
+
+def test_ai_router_explain_propagates_unknown_decision(monkeypatch) -> None:
+    from fastapi.responses import JSONResponse
+
+    from app.services.errors import ApiError
+
+    app = FastAPI()
+    app.include_router(ai_router.router)
+
+    @app.exception_handler(ApiError)
+    async def handle_api_error(_request, exc: ApiError):
+        return JSONResponse({"error": exc.code}, status_code=exc.status)
+
+    def missing_detail(_decision_id: str, _viewer_id: str):
+        raise ApiError(404, "not_found", "No such decision")
+
+    monkeypatch.setattr("app.services.decisions.get_decision_detail", missing_detail)
+    response = TestClient(app).post(
+        "/api/decisions/UNKNOWN/explain", headers={"X-User": "E012"}
+    )
+    assert response.status_code == 404
+    assert response.json() == {"error": "not_found"}
+
+
+def test_ai_router_is_in_main_auto_discovery_package() -> None:
+    import pkgutil
+
+    from app import api as api_package
+
+    assert "ai" in {module.name for module in pkgutil.iter_modules(api_package.__path__)}
+
 
 def test_interpret_llm_fallback_validation(monkeypatch) -> None:
     org = load_mock_org()
@@ -267,6 +422,29 @@ def test_interpret_llm_fallback_validation(monkeypatch) -> None:
     bad = interpret_text("Move the marketing rollout for team 8", org)
     assert bad.missing
     assert bad.root_work_id is None
+
+    # A model-suggested reversal target must exist in this organization.
+    monkeypatch.setattr(
+        adapter_mod,
+        "call_llm_json",
+        lambda _p: {
+            "decision_type": "Reverse",
+            "program_id": "P008",
+            "deliverable": "Launch assets",
+            "reverses_id": "D999",
+            "instruction": "reverse it",
+        },
+    )
+    invalid_reverse = interpret_text("Please handle this", org)
+    assert invalid_reverse.missing
+    assert invalid_reverse.root_work_id is None
+
+
+def test_interpret_non_string_input_returns_clarification() -> None:
+    org = load_mock_org()
+    result = interpret_text(["approve", "P008"], org)  # type: ignore[arg-type]
+    assert result.missing
+    assert result.root_work_id is None
 
 
 def test_ai_router_interpret_endpoint(monkeypatch) -> None:

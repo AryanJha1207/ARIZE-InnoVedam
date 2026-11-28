@@ -1,7 +1,6 @@
 """Decision service: creation, listing, detail, and visibility-aware resolution."""
 from __future__ import annotations
 
-import re
 import sqlite3
 from typing import Any
 
@@ -15,11 +14,11 @@ from app.schemas import (
     DecisionSummary,
     Employee,
     ImpactItem,
-    InterpretResult,
     Notification,
 )
 from app.services import orgcache, review as review_svc, visibility
 from app.services.errors import ApiError
+from app.interpret.service import interpret_text
 
 
 def get_decision_detail(decision_id: str, viewer_id: str) -> DecisionDetail:
@@ -47,6 +46,7 @@ def build_detail(conn: sqlite3.Connection, row: dict[str, Any], viewer: Employee
 
     # 1. Stored impacts
     impacts = repo.load_impact(conn, decision_id)
+    excluded = repo.load_excluded(conn, decision_id)
 
     # 2. Stored notifications
     notifs_raw = repo.list_notifications(conn, decision_id=decision_id)
@@ -69,7 +69,7 @@ def build_detail(conn: sqlite3.Connection, row: dict[str, Any], viewer: Employee
     # 3. Filter notifications through visibility rules
     visible_notifs = visibility.visible_notifications(
         notifications,
-        type("DummyDecision", (), {"decider_id": row["decider_id"], "visibility": row["visibility"]}),
+        row,
         viewer,
         org,
     )
@@ -86,6 +86,8 @@ def build_detail(conn: sqlite3.Connection, row: dict[str, Any], viewer: Employee
             ),
             row["visibility"],
             viewer,
+            org,
+            row.get("root_work_id"),
         )
         for a in audit_raw
     ]
@@ -131,7 +133,7 @@ def build_detail(conn: sqlite3.Connection, row: dict[str, Any], viewer: Employee
         recipients=recipients,
         reverses=reverses,
         reversed_by=reversed_by,
-        excluded=[],
+        excluded=excluded,
         review_items=review_items,
     )
 
@@ -145,6 +147,7 @@ def list_decisions(
     program_id: str | None = None,
 ) -> list[DecisionSummary]:
     rows = repo.list_decisions(conn, status=status, program_id=program_id)
+    org = orgcache.get_org(conn)
     summaries = []
     for r in rows:
         summary = DecisionSummary(
@@ -159,44 +162,8 @@ def list_decisions(
             reverses_id=r.get("reverses_id"),
             decision_text=r["decision_text"],
         )
-        summaries.append(visibility.restrict_summary(summary, viewer))
+        summaries.append(visibility.restrict_summary(summary, viewer, org))
     return summaries
-
-
-def _interpret_fallback(text: str, org: Any) -> InterpretResult:
-    """Deterministic regex parser fallback if B3's interpret service is not present."""
-    pattern = r"^(?P<type>[A-Za-z ]+):\s*(?P<deliverable>.+?)\s+for\s+program\s+(?P<n>\d+);\s*(?P<instruction>.+)\.?$"
-    m = re.match(pattern, text.strip(), re.IGNORECASE)
-    if m:
-        d_type = m.group("type").strip()
-        deliverable = m.group("deliverable").strip()
-        n = int(m.group("n"))
-        program_id = f"P{n:03d}"
-        instruction = m.group("instruction").strip()
-
-        # Find matching root_work_id in program
-        root_work_id = None
-        for w in org.work_items:
-            if w.program_id == program_id and w.deliverable.lower() == deliverable.lower():
-                root_work_id = w.work_id
-                break
-
-        return InterpretResult(
-            decision_type=d_type,
-            program_id=program_id,
-            root_work_id=root_work_id,
-            deliverable=deliverable,
-            instruction=instruction,
-            confidentiality_hint="Confidential" if "security" in text.lower() or "budget" in text.lower() else "Internal",
-            missing=[] if root_work_id else ["root_work_id"],
-            confidence=0.95 if root_work_id else 0.5,
-        )
-
-    return InterpretResult(
-        decision_type="Other",
-        missing=["program_id", "root_work_id", "decision_type"],
-        confidence=0.2,
-    )
 
 
 def create_decision(
@@ -207,12 +174,9 @@ def create_decision(
     """Create a new decision in Draft status without running impact analysis."""
     org = orgcache.get_org(conn)
 
-    # 1. Interpret text (use B3 service if available, else fallback)
-    try:
-        from app.interpret.service import interpret_text
-        interp = interpret_text(req.text, org, req.visibility)
-    except Exception:
-        interp = _interpret_fallback(req.text, org)
+    # 1. Interpret through B3; interpreter failures must remain visible rather
+    # than silently changing parsing behavior through a second B2 parser.
+    interp = interpret_text(req.text, org, req.visibility)
 
     # 2. Merge structured overrides
     program_id = req.program_id or interp.program_id

@@ -5,12 +5,19 @@ import json
 import os
 from typing import Any, Optional
 
-from google import genai
-from google.genai import errors as genai_errors
-from google.genai import types
-
 DEFAULT_MODEL = "gemini-3.8-flash"
 DEFAULT_TIMEOUT_SECONDS = 10.0
+
+
+def _load_gemini_sdk():
+    """Return the optional SDK modules, or None when Gemini support is absent."""
+    try:
+        from google import genai
+        from google.genai import errors as genai_errors
+        from google.genai import types
+    except ImportError:
+        return None
+    return genai, genai_errors, types
 
 
 def _resolve_timeout(timeout: Optional[float]) -> float:
@@ -56,6 +63,12 @@ def _generate(
     cfg = _get_gemini_config(timeout)
     if cfg is None:
         return None
+    # Keep the Gemini SDK optional so the complete backend can start and run
+    # offline when the feature is disabled or its optional package is absent.
+    sdk = _load_gemini_sdk()
+    if sdk is None:
+        return None
+    genai, genai_errors, types = sdk
     api_key, model, timeout_seconds = cfg
 
     http_options = types.HttpOptions(timeout=int(timeout_seconds * 1000))

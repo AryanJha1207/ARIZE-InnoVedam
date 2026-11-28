@@ -1,152 +1,108 @@
-"""Impact discovery and notification pipeline (R1–R4)."""
+"""B2 persistence orchestration over the deterministic B1 impact and policy APIs."""
 from __future__ import annotations
 
-import hashlib
 import sqlite3
-from collections import deque
-from typing import Any, Literal
+from typing import Any
 
 from app import repo
-from app.core.ingest import Org
+from app.core import (
+    approval_gate,
+    build_content as b1_build_content,
+    discover_impact as b1_discover_impact,
+    excluded_items as b1_excluded_items,
+    notification_id,
+    select_recipients as b1_select_recipients,
+)
+from app.core import Org as CoreOrg
 from app.schemas import ImpactItem
-from app.services import messaging, orgcache, visibility
+from app.services import core_adapter, messaging, orgcache
+from app.services.core_adapter import notification_content_to_contract
 
 
-def discover_impact(org: Org, root_work_id: str) -> tuple[list[ImpactItem], list[dict[str, str]]]:
-    """BFS traversal following prerequisite -> dependent transitively.
-
-    Returns (impact_items, excluded_items).
-    """
-    root_work = org.work_items_by_id.get(root_work_id)
-    if root_work is None:
-        raise ValueError(f"Unknown root work item {root_work_id}")
-
-    items: list[ImpactItem] = []
-    visited: set[str] = set()
-
-    queue: deque[tuple[str, int, str | None, list[str]]] = deque()
-    queue.append((root_work_id, 0, None, [root_work_id]))
-    visited.add(root_work_id)
-
-    while queue:
-        wid, depth, via, path = queue.popleft()
-        work = org.work_items_by_id.get(wid)
-        if work is None:
-            continue
-
-        if depth == 0:
-            kind: Literal["root", "direct", "indirect"] = "root"
-        elif depth == 1:
-            kind = "direct"
-        else:
-            kind = "indirect"
-
-        notify = work.status == "Open"
-        reason = " -> ".join(path) if depth > 0 else "root"
-
-        items.append(
-            ImpactItem(
-                work_id=wid,
-                depth=depth,
-                kind=kind,
-                via_work_id=via,
-                path=path,
-                owner_id=work.owner_id,
-                work_status=work.status,
-                notify_owner=notify,
-                reason=reason,
-            )
-        )
-
-        for dep_wid in org.graph.get(wid, []):
-            if dep_wid not in visited:
-                visited.add(dep_wid)
-                queue.append((dep_wid, depth + 1, wid, path + [dep_wid]))
-
-    # Excluded items in the same program not reached from root
-    excluded = [
-        {"work_id": w.work_id, "reason": "no dependency path from root"}
-        for w in org.work_items
-        if w.program_id == root_work.program_id and w.work_id not in visited
-    ]
-
-    return items, excluded
+def _as_core_org(org: Any) -> CoreOrg:
+    return org if isinstance(org, CoreOrg) else core_adapter.org_to_core(org)
 
 
-def select_recipients(org: Org, impact_items: list[ImpactItem]) -> dict[str, list[str]]:
-    """Return {recipient_id: [work_ids]} for Open affected work items."""
-    recipients: dict[str, list[str]] = {}
-    for item in impact_items:
-        if item.notify_owner:
-            recipients.setdefault(item.owner_id, []).append(item.work_id)
-    return recipients
+def discover_impact(org: Any, root_work_id: str) -> tuple[list[ImpactItem], list[dict[str, str]]]:
+    """Compatibility wrapper returning B1 impact and excluded snapshots."""
+    core_org = _as_core_org(org)
+    impact = b1_discover_impact(core_org, root_work_id)
+    excluded = [item.model_dump() for item in b1_excluded_items(core_org, root_work_id, impact)]
+    return impact, excluded
+
+
+def select_recipients(
+    org: Any,
+    impact_items: list[ImpactItem],
+    decision: dict[str, Any] | None = None,
+) -> dict[str, list[str]]:
+    """Return sorted eligible recipient IDs and work IDs using B1 policy."""
+    core_org = _as_core_org(org)
+    decision_data = decision or {"decider_id": None}
+    selected = b1_select_recipients(core_org, decision_data, impact_items)
+    return {recipient: [item.work_id for item in items] for recipient, items in selected.items()}
 
 
 def build_content(
-    org: Org,
+    org: Any,
     decision: dict[str, Any],
     recipient_id: str,
     work_ids: list[str],
-    redacted: bool,
+    redacted: bool | None = None,
+    kind: str = "action",
 ) -> dict[str, Any]:
-    """Construct notification content payload with redaction if needed."""
-    if redacted:
-        items_info = []
-        for wid in work_ids:
-            w = org.work_items_by_id.get(wid)
-            if w:
-                items_info.append({
-                    "work_id": w.work_id,
-                    "deliverable": w.deliverable,
-                    "program_id": w.program_id,
-                    "due_date": w.due_date,
-                })
-        return {
-            "redacted": True,
-            "items": items_info,
-            "safe_context": "A confidential decision affects the work items listed. Review them with your manager.",
-        }
-    else:
-        return {
-            "redacted": False,
-            "decision_type": decision.get("decision_type", "Decision"),
-            "decision_text": decision.get("decision_text", ""),
-            "decider_id": decision.get("decider_id", ""),
-            "work_ids": work_ids,
-        }
+    """Compatibility wrapper that delegates content/redaction to B1 policy."""
+    core_org = _as_core_org(org)
+    work_ids = set(work_ids)
+    items = [
+        ImpactItem(
+            work_id=work_id,
+            depth=0,
+            kind="root",
+            path=[work_id],
+            owner_id=core_org.work[work_id]["owner_id"],
+            work_status=core_org.work[work_id]["status"],
+            notify_owner=core_org.work[work_id]["status"] == "Open",
+            reason="persisted notification scope",
+        )
+        for work_id in sorted(work_ids)
+        if work_id in core_org.work
+    ]
+    content = b1_build_content(core_org, decision, recipient_id, items, kind=kind)
+    return notification_content_to_contract(content)
 
 
 def run_impact_pipeline(conn: sqlite3.Connection, decision: dict[str, Any], actor: str) -> None:
-    """Execute impact discovery, persistence, recipient notifications and audit logging.
-
-    Must be called inside an open transaction.
-    """
+    """Run the B1 rules and persist their exact outputs in the caller's transaction."""
+    if not conn.in_transaction:
+        raise RuntimeError("run_impact_pipeline must be called inside a database transaction")
     decision_id = decision["decision_id"]
-    org = orgcache.get_org(conn)
+    persisted = repo.get_decision(conn, decision_id)
+    if persisted is not None and persisted.get("processed"):
+        return
+    if not approval_gate(decision):
+        repo.append_audit(conn, decision_id, "held_no_action", actor, {"reason": "draft"})
+        return
 
-    # 1. Impact discovery (R2)
-    impact_items, excluded = discover_impact(org, decision["root_work_id"])
+    existing_events = {event["event"] for event in repo.list_audit(conn, decision_id=decision_id)}
+    if "decision_received" not in existing_events:
+        repo.append_audit(conn, decision_id, "decision_received", actor, {"status": decision.get("status")})
+    if "approved" not in existing_events:
+        repo.append_audit(conn, decision_id, "approved", actor, {"status": "Approved"})
+
+    org = orgcache.get_core_org(conn)
+    impact_items = b1_discover_impact(org, decision["root_work_id"])
+    excluded = [
+        item.model_dump()
+        for item in b1_excluded_items(org, decision["root_work_id"], impact_items)
+    ]
     repo.save_impact(conn, decision_id, impact_items, excluded)
-    repo.append_audit(
-        conn,
-        decision_id,
-        "impact_computed",
-        actor,
-        {"count": len(impact_items)},
-    )
+    repo.append_audit(conn, decision_id, "impact_computed", actor, {"count": len(impact_items)})
 
-    # 2. Recipient selection (R3) & Notifications
-    recipients = select_recipients(org, impact_items)
-
-    for r_id, w_ids in recipients.items():
-        recipient_emp = org.employees_by_id.get(r_id)
-        if not recipient_emp:
-            continue
-
-        is_redacted = not visibility.can_view(recipient_emp, decision["visibility"])
-        content = build_content(org, decision, r_id, w_ids, is_redacted)
-
-        # Confidential facts guard for message rendering
+    for recipient_id, items in b1_select_recipients(org, decision, impact_items).items():
+        content_model = b1_build_content(org, decision, recipient_id, items, kind="action")
+        content = notification_content_to_contract(content_model)
+        is_redacted = content_model.redacted
         guard_tokens = (
             [
                 decision.get("decision_text", ""),
@@ -157,38 +113,35 @@ def run_impact_pipeline(conn: sqlite3.Connection, decision: dict[str, Any], acto
             if is_redacted
             else []
         )
+        content["message"] = messaging.finalize_message(content, guard_tokens)
 
-        message = messaging.finalize_message(content, guard_tokens)
-        content["message"] = message
-
-        key = hashlib.sha256(f"{decision_id}|{r_id}|action".encode()).hexdigest()
-
-        # Idempotency check: don't burn IDs if already existing
-        if not repo.notification_exists(conn, key):
-            nid = repo.next_id(conn, "notification", "N{:04d}")
-            inserted = repo.insert_notification(
-                conn=conn,
-                notification_id=nid,
-                decision_id=decision_id,
-                recipient_id=r_id,
-                kind="action",
-                work_ids=w_ids,
-                status="Pending",
-                content=content,
-                idempotency_key=key,
+        key = notification_id(decision_id, recipient_id, "action")
+        if repo.notification_exists(conn, key):
+            continue
+        notification_pk = repo.next_id(conn, "notification", "N{:04d}")
+        inserted = repo.insert_notification(
+            conn=conn,
+            notification_id=notification_pk,
+            decision_id=decision_id,
+            recipient_id=recipient_id,
+            kind="action",
+            work_ids=[item.work_id for item in items],
+            status="Pending",
+            content=content,
+            idempotency_key=key,
+        )
+        if inserted:
+            repo.append_audit(
+                conn,
+                decision_id,
+                "notification_created",
+                "system",
+                {
+                    "recipient": recipient_id,
+                    "redacted": is_redacted,
+                    "kind": "action",
+                    "work_ids": [item.work_id for item in items],
+                },
             )
-            if inserted:
-                repo.append_audit(
-                    conn,
-                    decision_id,
-                    "notification_created",
-                    "system",
-                    {
-                        "recipient": r_id,
-                        "redacted": is_redacted,
-                        "kind": "action",
-                        "work_ids": w_ids,
-                    },
-                )
 
     repo.update_decision(conn, decision_id, processed=1, status="Approved")

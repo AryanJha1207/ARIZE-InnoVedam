@@ -8,6 +8,7 @@ from app.schemas import (
     DecisionDetail,
     DecisionSummary,
     Employee,
+    WorkItem,
     GraphEdge,
     GraphNode,
     ImpactItem,
@@ -166,7 +167,11 @@ def test_visible_notifications():
         clearance="Internal",
     )
 
-    org = Org(employees=[internal_viewer, decider, manager_cleared])
+    visible_work = [
+        WorkItem(work_id="W080", program_id="P008", deliverable="Root", owner_id="E030", team="Security", status="Open", due_date="2026-10-01", visibility="Internal"),
+        WorkItem(work_id="W074", program_id="P008", deliverable="Launch assets", owner_id="E012", team="Engineering", status="Open", due_date="2026-10-02", visibility="Internal"),
+    ]
+    org = Org(employees=[internal_viewer, decider, manager_cleared], work_items=visible_work)
     org._build_indices()
 
     decision = Decision(
@@ -220,7 +225,7 @@ def test_visible_notifications():
     assert len(v_mgr_c) == 2
 
     # Uncleared manager sees only own (which is 0 here)
-    org_uncleared = Org(employees=[internal_viewer, decider, manager_uncleared])
+    org_uncleared = Org(employees=[internal_viewer, decider, manager_uncleared], work_items=visible_work)
     org_uncleared._build_indices()
     v_mgr_u = visibility.visible_notifications(notifs, decision, manager_uncleared, org_uncleared)
     assert len(v_mgr_u) == 0

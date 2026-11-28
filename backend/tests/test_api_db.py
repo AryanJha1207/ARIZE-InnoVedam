@@ -166,7 +166,7 @@ def test_import_blocked_returns_422(db_client, db_env):
     resp = db_client.post("/api/import", files=files, headers={"X-User": "E001"})
     assert resp.status_code == 422
     body = resp.json()
-    assert body["error"]["code"] == "import_blocked"
+    assert body["error"]["code"] == "validation_error"
     assert len(body["error"]["details"]["issues"]) > 0
 
     # Verify DB unchanged

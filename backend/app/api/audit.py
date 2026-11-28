@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Query
 from app import repo
 from app.db import get_db
 from app.schemas import AuditEvent, Employee
-from app.services import visibility
+from app.services import orgcache, visibility
 from app.services.auth import require_user
 
 router = APIRouter(prefix="/api/audit")
@@ -28,13 +28,14 @@ def get_audit(
 
     # Cache decision visibility lookup to avoid repetitive queries
     vis_cache: dict[str, str] = {}
+    org = orgcache.get_org(db)
 
     result: list[AuditEvent] = []
     for r in raw_events:
         d_id = r["decision_id"]
         if d_id not in vis_cache:
             dec = repo.get_decision(db, d_id)
-            vis_cache[d_id] = dec["visibility"] if dec else "Internal"
+            vis_cache[d_id] = (dec["visibility"], dec.get("root_work_id")) if dec else ("Unknown", None)
 
         ev = AuditEvent(
             decision_id=r["decision_id"],
@@ -42,7 +43,8 @@ def get_audit(
             actor=r["actor"],
             detail=r["detail"],
         )
-        redacted_ev = visibility.restrict_audit_event(ev, vis_cache[d_id], viewer)
+        decision_visibility, root_work_id = vis_cache[d_id]
+        redacted_ev = visibility.restrict_audit_event(ev, decision_visibility, viewer, org, root_work_id)
         result.append(redacted_ev)
 
     return result
