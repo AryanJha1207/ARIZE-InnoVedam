@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "forbidden",
+    "message": "Actor cannot transition a notification owned by another user",
+    "details": {
+      "recipient_id": "E015",
+      "actor_id": "E012"
+    }
+  }
+}

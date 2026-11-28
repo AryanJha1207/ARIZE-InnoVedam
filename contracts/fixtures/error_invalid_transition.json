@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "conflict",
+    "message": "Invalid state transition from Completed to Pending",
+    "details": {
+      "current_status": "Completed",
+      "requested_status": "Pending"
+    }
+  }
+}

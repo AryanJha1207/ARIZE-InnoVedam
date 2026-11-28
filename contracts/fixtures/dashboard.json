@@ -1,0 +1,11 @@
+{
+  "decisions_total": 60,
+  "decisions_approved": 54,
+  "decisions_draft": 6,
+  "actions_pending": 202,
+  "actions_acknowledged": 0,
+  "actions_in_progress": 0,
+  "actions_completed": 0,
+  "actions_withdrawn": 19,
+  "review_required": 0
+}

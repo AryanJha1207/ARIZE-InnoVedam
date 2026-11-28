@@ -1,0 +1,223 @@
+{
+  "decision_id": "B010",
+  "timestamp": "2026-09-23 10:00:00",
+  "program_id": "P008",
+  "root_work_id": "W080",
+  "decider_id": "E030",
+  "decision_type": "Reverse",
+  "status": "Approved",
+  "visibility": "Confidential",
+  "reverses_id": "B008",
+  "decision_text": "Reverse: Security review for program 08; reverse B008 and withdraw prior instructions.",
+  "impacts": [
+    {
+      "work_id": "W080",
+      "depth": 0,
+      "kind": "root",
+      "via_work_id": null,
+      "path": [
+        "W080"
+      ],
+      "owner_id": "E030",
+      "work_status": "Open",
+      "notify_owner": true,
+      "reason": "root"
+    },
+    {
+      "work_id": "W074",
+      "depth": 1,
+      "kind": "direct",
+      "via_work_id": "W080",
+      "path": [
+        "W080",
+        "W074"
+      ],
+      "owner_id": "E012",
+      "work_status": "Open",
+      "notify_owner": true,
+      "reason": "W080 -> W074"
+    },
+    {
+      "work_id": "W075",
+      "depth": 2,
+      "kind": "indirect",
+      "via_work_id": "W074",
+      "path": [
+        "W080",
+        "W074",
+        "W075"
+      ],
+      "owner_id": "E015",
+      "work_status": "Open",
+      "notify_owner": true,
+      "reason": "W080 -> W074 -> W075"
+    },
+    {
+      "work_id": "W076",
+      "depth": 2,
+      "kind": "indirect",
+      "via_work_id": "W074",
+      "path": [
+        "W080",
+        "W074",
+        "W076"
+      ],
+      "owner_id": "E017",
+      "work_status": "Closed",
+      "notify_owner": false,
+      "reason": "W080 -> W074 -> W076"
+    }
+  ],
+  "notifications": [
+    {
+      "notification_id": "N0041",
+      "idempotency_key": "b8feb9b9ec6e10a594879fc41f36d8a285a0950f7febdbb6c8ae907315a7b645",
+      "decision_id": "B010",
+      "recipient_id": "E030",
+      "kind": "correction",
+      "work_ids": [
+        "W080"
+      ],
+      "redacted": false,
+      "content": {
+        "redacted": false,
+        "decision_type": "Reverse",
+        "decision_text": "Reverse: Security review for program 08; reverse B008 and withdraw prior instructions.",
+        "decider_id": "E030",
+        "work_ids": [
+          "W080"
+        ]
+      },
+      "status": "Pending",
+      "supersedes_id": null
+    },
+    {
+      "notification_id": "N0042",
+      "idempotency_key": "636f26e5af0eb941b76fa8e47e63bebc3904d7f4082fb91fd0a8a1cc59658d36",
+      "decision_id": "B010",
+      "recipient_id": "E012",
+      "kind": "correction",
+      "work_ids": [
+        "W074"
+      ],
+      "redacted": true,
+      "content": {
+        "redacted": true,
+        "items": [
+          {
+            "work_id": "W074",
+            "deliverable": "Launch assets",
+            "program_id": "P008",
+            "due_date": "2026-10-02"
+          }
+        ],
+        "safe_context": "A confidential decision affects the work items listed. Review them with your manager."
+      },
+      "status": "Pending",
+      "supersedes_id": null
+    },
+    {
+      "notification_id": "N0043",
+      "idempotency_key": "65244d69dcaaff7e08501f523af4da3b60f9e86aa5090643fff2f83a90c97ab0",
+      "decision_id": "B010",
+      "recipient_id": "E015",
+      "kind": "correction",
+      "work_ids": [
+        "W075"
+      ],
+      "redacted": true,
+      "content": {
+        "redacted": true,
+        "items": [
+          {
+            "work_id": "W075",
+            "deliverable": "Sales enablement",
+            "program_id": "P008",
+            "due_date": "2026-10-03"
+          }
+        ],
+        "safe_context": "A confidential decision affects the work items listed. Review them with your manager."
+      },
+      "status": "Pending",
+      "supersedes_id": null
+    }
+  ],
+  "audit_events": [
+    {
+      "decision_id": "B010",
+      "event": "decision_received",
+      "actor": "E030",
+      "detail": {
+        "status": "Approved"
+      }
+    },
+    {
+      "decision_id": "B010",
+      "event": "impact_computed",
+      "actor": "E030",
+      "detail": {
+        "count": 4
+      }
+    },
+    {
+      "decision_id": "B010",
+      "event": "action_reconciled",
+      "actor": "system",
+      "detail": {
+        "notification": "N0038",
+        "from": "Pending",
+        "to": "Withdrawn"
+      }
+    },
+    {
+      "decision_id": "B010",
+      "event": "action_reconciled",
+      "actor": "system",
+      "detail": {
+        "notification": "N0039",
+        "from": "Pending",
+        "to": "Withdrawn"
+      }
+    },
+    {
+      "decision_id": "B010",
+      "event": "action_reconciled",
+      "actor": "system",
+      "detail": {
+        "notification": "N0040",
+        "from": "Pending",
+        "to": "Withdrawn"
+      }
+    },
+    {
+      "decision_id": "B010",
+      "event": "notification_created",
+      "actor": "system",
+      "detail": {
+        "recipient": "E030",
+        "redacted": false,
+        "kind": "correction"
+      }
+    },
+    {
+      "decision_id": "B010",
+      "event": "notification_created",
+      "actor": "system",
+      "detail": {
+        "recipient": "E012",
+        "redacted": true,
+        "kind": "correction"
+      }
+    },
+    {
+      "decision_id": "B010",
+      "event": "notification_created",
+      "actor": "system",
+      "detail": {
+        "recipient": "E015",
+        "redacted": true,
+        "kind": "correction"
+      }
+    }
+  ]
+}

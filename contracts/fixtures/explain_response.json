@@ -1,0 +1,12 @@
+{
+  "decision_id": "B008",
+  "summary": "Decision B008 directly affects W080 and propagates through dependencies to W074, W075, and W076.",
+  "affected_items_count": 4,
+  "recipients_count": 3,
+  "reasons": [
+    "W080 is root deliverable Security review",
+    "W074 depends on W080 (direct)",
+    "W075 depends on W074 (indirect)",
+    "W076 depends on W074 (closed pass-through)"
+  ]
+}

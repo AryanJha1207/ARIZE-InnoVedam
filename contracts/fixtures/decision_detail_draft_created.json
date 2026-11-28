@@ -1,0 +1,32 @@
+{
+  "decision_id": "D001",
+  "timestamp": "2026-11-28T10:00:00",
+  "program_id": "P008",
+  "root_work_id": "W080",
+  "decider_id": "E030",
+  "decision_type": "Suspend",
+  "status": "Draft",
+  "visibility": "Confidential",
+  "reverses_id": null,
+  "decision_text": "Suspend: Security review for program 08; move milestone by 5 working days.",
+  "impacts": [],
+  "notifications": [],
+  "audit_events": [
+    {
+      "decision_id": "D001",
+      "event": "decision_received",
+      "actor": "E030",
+      "detail": {
+        "status": "Draft"
+      }
+    },
+    {
+      "decision_id": "D001",
+      "event": "held_no_action",
+      "actor": "E030",
+      "detail": {
+        "reason": "draft"
+      }
+    }
+  ]
+}

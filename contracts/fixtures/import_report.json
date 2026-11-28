@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "counts": {
+    "employees": 30,
+    "work_items": 120,
+    "dependencies": 132,
+    "decisions": 60,
+    "rules": 5
+  },
+  "issues": []
+}

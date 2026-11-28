@@ -1,0 +1,212 @@
+[
+  {
+    "employee_id": "E001",
+    "team": "Product",
+    "role": "Manager",
+    "manager_id": null,
+    "clearance": "Internal"
+  },
+  {
+    "employee_id": "E002",
+    "team": "Product",
+    "role": "Specialist",
+    "manager_id": "E001",
+    "clearance": "Internal"
+  },
+  {
+    "employee_id": "E003",
+    "team": "Product",
+    "role": "Associate",
+    "manager_id": "E001",
+    "clearance": "Internal"
+  },
+  {
+    "employee_id": "E004",
+    "team": "Engineering",
+    "role": "Manager",
+    "manager_id": null,
+    "clearance": "Internal"
+  },
+  {
+    "employee_id": "E005",
+    "team": "Engineering",
+    "role": "Specialist",
+    "manager_id": "E004",
+    "clearance": "Internal"
+  },
+  {
+    "employee_id": "E006",
+    "team": "Engineering",
+    "role": "Associate",
+    "manager_id": "E004",
+    "clearance": "Internal"
+  },
+  {
+    "employee_id": "E007",
+    "team": "Design",
+    "role": "Manager",
+    "manager_id": null,
+    "clearance": "Internal"
+  },
+  {
+    "employee_id": "E008",
+    "team": "Design",
+    "role": "Specialist",
+    "manager_id": "E007",
+    "clearance": "Internal"
+  },
+  {
+    "employee_id": "E009",
+    "team": "Design",
+    "role": "Associate",
+    "manager_id": "E007",
+    "clearance": "Internal"
+  },
+  {
+    "employee_id": "E010",
+    "team": "Marketing",
+    "role": "Manager",
+    "manager_id": null,
+    "clearance": "Internal"
+  },
+  {
+    "employee_id": "E011",
+    "team": "Marketing",
+    "role": "Specialist",
+    "manager_id": "E010",
+    "clearance": "Internal"
+  },
+  {
+    "employee_id": "E012",
+    "team": "Marketing",
+    "role": "Associate",
+    "manager_id": "E010",
+    "clearance": "Internal"
+  },
+  {
+    "employee_id": "E013",
+    "team": "Sales",
+    "role": "Manager",
+    "manager_id": null,
+    "clearance": "Internal"
+  },
+  {
+    "employee_id": "E014",
+    "team": "Sales",
+    "role": "Specialist",
+    "manager_id": "E013",
+    "clearance": "Internal"
+  },
+  {
+    "employee_id": "E015",
+    "team": "Sales",
+    "role": "Associate",
+    "manager_id": "E013",
+    "clearance": "Internal"
+  },
+  {
+    "employee_id": "E016",
+    "team": "Support",
+    "role": "Manager",
+    "manager_id": null,
+    "clearance": "Internal"
+  },
+  {
+    "employee_id": "E017",
+    "team": "Support",
+    "role": "Specialist",
+    "manager_id": "E016",
+    "clearance": "Internal"
+  },
+  {
+    "employee_id": "E018",
+    "team": "Support",
+    "role": "Associate",
+    "manager_id": "E016",
+    "clearance": "Internal"
+  },
+  {
+    "employee_id": "E019",
+    "team": "Finance",
+    "role": "Manager",
+    "manager_id": null,
+    "clearance": "Confidential"
+  },
+  {
+    "employee_id": "E020",
+    "team": "Finance",
+    "role": "Specialist",
+    "manager_id": "E019",
+    "clearance": "Confidential"
+  },
+  {
+    "employee_id": "E021",
+    "team": "Finance",
+    "role": "Associate",
+    "manager_id": "E019",
+    "clearance": "Confidential"
+  },
+  {
+    "employee_id": "E022",
+    "team": "Legal",
+    "role": "Manager",
+    "manager_id": null,
+    "clearance": "Confidential"
+  },
+  {
+    "employee_id": "E023",
+    "team": "Legal",
+    "role": "Specialist",
+    "manager_id": "E022",
+    "clearance": "Confidential"
+  },
+  {
+    "employee_id": "E024",
+    "team": "Legal",
+    "role": "Associate",
+    "manager_id": "E022",
+    "clearance": "Confidential"
+  },
+  {
+    "employee_id": "E025",
+    "team": "Operations",
+    "role": "Manager",
+    "manager_id": null,
+    "clearance": "Internal"
+  },
+  {
+    "employee_id": "E026",
+    "team": "Operations",
+    "role": "Specialist",
+    "manager_id": "E025",
+    "clearance": "Internal"
+  },
+  {
+    "employee_id": "E027",
+    "team": "Operations",
+    "role": "Associate",
+    "manager_id": "E025",
+    "clearance": "Internal"
+  },
+  {
+    "employee_id": "E028",
+    "team": "Security",
+    "role": "Manager",
+    "manager_id": null,
+    "clearance": "Confidential"
+  },
+  {
+    "employee_id": "E029",
+    "team": "Security",
+    "role": "Specialist",
+    "manager_id": "E028",
+    "clearance": "Confidential"
+  },
+  {
+    "employee_id": "E030",
+    "team": "Security",
+    "role": "Associate",
+    "manager_id": "E028",
+    "clearance": "Confidential"
+  }
+]

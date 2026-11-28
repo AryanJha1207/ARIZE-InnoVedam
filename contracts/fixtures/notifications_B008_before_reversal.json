@@ -1,0 +1,74 @@
+[
+  {
+    "notification_id": "N0038",
+    "idempotency_key": "935b3d095010dbe50a93d0370119015b9f59fa1470521649d20e422540c670be",
+    "decision_id": "B008",
+    "recipient_id": "E030",
+    "kind": "action",
+    "work_ids": [
+      "W080"
+    ],
+    "redacted": false,
+    "content": {
+      "redacted": false,
+      "decision_type": "Suspend",
+      "decision_text": "Suspend: Security review for program 08; move milestone by 5 working days.",
+      "decider_id": "E030",
+      "work_ids": [
+        "W080"
+      ]
+    },
+    "status": "Pending",
+    "supersedes_id": null
+  },
+  {
+    "notification_id": "N0039",
+    "idempotency_key": "c3b3a92b1581914131b869bf1af9e9e02d2fe3805d00c0dbb8b21dd3e0257d14",
+    "decision_id": "B008",
+    "recipient_id": "E012",
+    "kind": "action",
+    "work_ids": [
+      "W074"
+    ],
+    "redacted": true,
+    "content": {
+      "redacted": true,
+      "items": [
+        {
+          "work_id": "W074",
+          "deliverable": "Launch assets",
+          "program_id": "P008",
+          "due_date": "2026-10-02"
+        }
+      ],
+      "safe_context": "A confidential decision affects the work items listed. Review them with your manager."
+    },
+    "status": "Pending",
+    "supersedes_id": null
+  },
+  {
+    "notification_id": "N0040",
+    "idempotency_key": "ad7dc1d15b123c6561d659334453a1ab029db7436263a07543241d9bec27e482",
+    "decision_id": "B008",
+    "recipient_id": "E015",
+    "kind": "action",
+    "work_ids": [
+      "W075"
+    ],
+    "redacted": true,
+    "content": {
+      "redacted": true,
+      "items": [
+        {
+          "work_id": "W075",
+          "deliverable": "Sales enablement",
+          "program_id": "P008",
+          "due_date": "2026-10-03"
+        }
+      ],
+      "safe_context": "A confidential decision affects the work items listed. Review them with your manager."
+    },
+    "status": "Pending",
+    "supersedes_id": null
+  }
+]

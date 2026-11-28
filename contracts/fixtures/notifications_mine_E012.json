@@ -1,0 +1,614 @@
+[
+  {
+    "notification_id": "N0005",
+    "idempotency_key": "3a774e34644bbb5c679f595e807ffa3685787aa3131373a3ab28744a258fd47b",
+    "decision_id": "B001",
+    "recipient_id": "E012",
+    "kind": "action",
+    "work_ids": [
+      "W004"
+    ],
+    "redacted": false,
+    "content": {
+      "redacted": false,
+      "decision_type": "Budget revision",
+      "decision_text": "Budget revision: Build for program 01; apply revised operational instruction.",
+      "decider_id": "E006",
+      "work_ids": [
+        "W004"
+      ]
+    },
+    "status": "Pending",
+    "supersedes_id": null
+  },
+  {
+    "notification_id": "N0009",
+    "idempotency_key": "368ff4638ac1df9de3ef78c46ffc70f4ee9bbfafcc7db033909134595cd9ae1e",
+    "decision_id": "B002",
+    "recipient_id": "E012",
+    "kind": "action",
+    "work_ids": [
+      "W014"
+    ],
+    "redacted": false,
+    "content": {
+      "redacted": false,
+      "decision_type": "Budget revision",
+      "decision_text": "Budget revision: Scope for program 02; reassess allocated resources.",
+      "decider_id": "E002",
+      "work_ids": [
+        "W014"
+      ]
+    },
+    "status": "Pending",
+    "supersedes_id": null
+  },
+  {
+    "notification_id": "N0016",
+    "idempotency_key": "66229df8e9541901e3a60252131c327949f4dddc17a7630084cda2a107c54688",
+    "decision_id": "B003",
+    "recipient_id": "E012",
+    "kind": "action",
+    "work_ids": [
+      "W024"
+    ],
+    "redacted": true,
+    "content": {
+      "redacted": true,
+      "items": [
+        {
+          "work_id": "W024",
+          "deliverable": "Launch assets",
+          "program_id": "P003",
+          "due_date": "2026-09-17"
+        }
+      ],
+      "safe_context": "A confidential decision affects the work items listed. Review them with your manager."
+    },
+    "status": "Pending",
+    "supersedes_id": null
+  },
+  {
+    "notification_id": "N0021",
+    "idempotency_key": "26b403bdd0e5eeae36b2b57d525f48248f53720ad77eb7c60fd1c1e7a0a145a6",
+    "decision_id": "B004",
+    "recipient_id": "E012",
+    "kind": "action",
+    "work_ids": [
+      "W034"
+    ],
+    "redacted": false,
+    "content": {
+      "redacted": false,
+      "decision_type": "Budget revision",
+      "decision_text": "Budget revision: Scope for program 04; move milestone by 5 working days.",
+      "decider_id": "E003",
+      "work_ids": [
+        "W034"
+      ]
+    },
+    "status": "Pending",
+    "supersedes_id": null
+  },
+  {
+    "notification_id": "N0031",
+    "idempotency_key": "684617d19bc98f623472bee471f6002d6907ea27926c4733406e9523ad7644dd",
+    "decision_id": "B006",
+    "recipient_id": "E012",
+    "kind": "action",
+    "work_ids": [
+      "W054"
+    ],
+    "redacted": false,
+    "content": {
+      "redacted": false,
+      "decision_type": "Cancel",
+      "decision_text": "Cancel: Scope for program 06; revise agreed deliverable and review obligations.",
+      "decider_id": "E002",
+      "work_ids": [
+        "W054"
+      ]
+    },
+    "status": "Pending",
+    "supersedes_id": null
+  },
+  {
+    "notification_id": "N0039",
+    "idempotency_key": "c3b3a92b1581914131b869bf1af9e9e02d2fe3805d00c0dbb8b21dd3e0257d14",
+    "decision_id": "B008",
+    "recipient_id": "E012",
+    "kind": "action",
+    "work_ids": [
+      "W074"
+    ],
+    "redacted": true,
+    "content": {
+      "redacted": true,
+      "items": [
+        {
+          "work_id": "W074",
+          "deliverable": "Launch assets",
+          "program_id": "P008",
+          "due_date": "2026-10-02"
+        }
+      ],
+      "safe_context": "A confidential decision affects the work items listed. Review them with your manager."
+    },
+    "status": "Withdrawn",
+    "supersedes_id": null
+  },
+  {
+    "notification_id": "N0042",
+    "idempotency_key": "636f26e5af0eb941b76fa8e47e63bebc3904d7f4082fb91fd0a8a1cc59658d36",
+    "decision_id": "B010",
+    "recipient_id": "E012",
+    "kind": "correction",
+    "work_ids": [
+      "W074"
+    ],
+    "redacted": true,
+    "content": {
+      "redacted": true,
+      "items": [
+        {
+          "work_id": "W074",
+          "deliverable": "Launch assets",
+          "program_id": "P008",
+          "due_date": "2026-10-02"
+        }
+      ],
+      "safe_context": "A confidential decision affects the work items listed. Review them with your manager."
+    },
+    "status": "Pending",
+    "supersedes_id": null
+  },
+  {
+    "notification_id": "N0045",
+    "idempotency_key": "148c8f88f0ad3b33ff87bd8b3ac62e670bcc20fabc13ddc8ededbb6fa092b903",
+    "decision_id": "B011",
+    "recipient_id": "E012",
+    "kind": "action",
+    "work_ids": [
+      "W104"
+    ],
+    "redacted": true,
+    "content": {
+      "redacted": true,
+      "items": [
+        {
+          "work_id": "W104",
+          "deliverable": "Launch assets",
+          "program_id": "P011",
+          "due_date": "2026-10-11"
+        }
+      ],
+      "safe_context": "A confidential decision affects the work items listed. Review them with your manager."
+    },
+    "status": "Pending",
+    "supersedes_id": null
+  },
+  {
+    "notification_id": "N0059",
+    "idempotency_key": "5a6a056c49215e18e41fd33d801358892edc4365cde429e09014d010bd3121c7",
+    "decision_id": "B013",
+    "recipient_id": "E012",
+    "kind": "action",
+    "work_ids": [
+      "W004"
+    ],
+    "redacted": false,
+    "content": {
+      "redacted": false,
+      "decision_type": "Budget revision",
+      "decision_text": "Budget revision: Build for program 01; move milestone by 5 working days.",
+      "decider_id": "E006",
+      "work_ids": [
+        "W004"
+      ]
+    },
+    "status": "Pending",
+    "supersedes_id": null
+  },
+  {
+    "notification_id": "N0061",
+    "idempotency_key": "6d1f36e88fc3fb09c9438d8d7ebedf715855389533308fa474af7e4ae28032c0",
+    "decision_id": "B014",
+    "recipient_id": "E012",
+    "kind": "action",
+    "work_ids": [
+      "W014"
+    ],
+    "redacted": false,
+    "content": {
+      "redacted": false,
+      "decision_type": "Budget revision",
+      "decision_text": "Budget revision: Launch assets for program 02; move milestone by 5 working days.",
+      "decider_id": "E012",
+      "work_ids": [
+        "W014"
+      ]
+    },
+    "status": "Pending",
+    "supersedes_id": null
+  },
+  {
+    "notification_id": "N0066",
+    "idempotency_key": "7b8ef1cdf0e04f50575e7291994bc6810c06297dde10534c197bb60cd158e0c9",
+    "decision_id": "B016",
+    "recipient_id": "E012",
+    "kind": "action",
+    "work_ids": [
+      "W034"
+    ],
+    "redacted": false,
+    "content": {
+      "redacted": false,
+      "decision_type": "Budget revision",
+      "decision_text": "Budget revision: Launch assets for program 04; revise agreed deliverable and review obligations.",
+      "decider_id": "E012",
+      "work_ids": [
+        "W034"
+      ]
+    },
+    "status": "Pending",
+    "supersedes_id": null
+  },
+  {
+    "notification_id": "N0092",
+    "idempotency_key": "d02cc722c1a6f983ece59db463009291a06eefd9da480a73353713ddf000b0aa",
+    "decision_id": "B023",
+    "recipient_id": "E012",
+    "kind": "action",
+    "work_ids": [
+      "W104"
+    ],
+    "redacted": false,
+    "content": {
+      "redacted": false,
+      "decision_type": "Budget revision",
+      "decision_text": "Budget revision: Build for program 11; move milestone by 5 working days.",
+      "decider_id": "E005",
+      "work_ids": [
+        "W104"
+      ]
+    },
+    "status": "Pending",
+    "supersedes_id": null
+  },
+  {
+    "notification_id": "N0100",
+    "idempotency_key": "9ee396a2fc9df82eefa378b62635052ccade599fd4e6c1cb7c32cf763f2bebf8",
+    "decision_id": "B026",
+    "recipient_id": "E012",
+    "kind": "action",
+    "work_ids": [
+      "W014"
+    ],
+    "redacted": true,
+    "content": {
+      "redacted": true,
+      "items": [
+        {
+          "work_id": "W014",
+          "deliverable": "Launch assets",
+          "program_id": "P002",
+          "due_date": "2026-09-14"
+        }
+      ],
+      "safe_context": "A confidential decision affects the work items listed. Review them with your manager."
+    },
+    "status": "Pending",
+    "supersedes_id": null
+  },
+  {
+    "notification_id": "N0103",
+    "idempotency_key": "c8a764e0bc02561c4fe14533a5c4fd32a5f09e713dc8e6e2785372c9e82f9e48",
+    "decision_id": "B028",
+    "recipient_id": "E012",
+    "kind": "action",
+    "work_ids": [
+      "W034"
+    ],
+    "redacted": true,
+    "content": {
+      "redacted": true,
+      "items": [
+        {
+          "work_id": "W034",
+          "deliverable": "Launch assets",
+          "program_id": "P004",
+          "due_date": "2026-09-20"
+        }
+      ],
+      "safe_context": "A confidential decision affects the work items listed. Review them with your manager."
+    },
+    "status": "Pending",
+    "supersedes_id": null
+  },
+  {
+    "notification_id": "N0118",
+    "idempotency_key": "a832e1cbc20229cc3091bbbf5897cb9477014326f800e62c874b207f3003d769",
+    "decision_id": "B033",
+    "recipient_id": "E012",
+    "kind": "action",
+    "work_ids": [
+      "W084"
+    ],
+    "redacted": false,
+    "content": {
+      "redacted": false,
+      "decision_type": "Scope change",
+      "decision_text": "Scope change: Build for program 09; revise agreed deliverable and review obligations.",
+      "decider_id": "E005",
+      "work_ids": [
+        "W084"
+      ]
+    },
+    "status": "Pending",
+    "supersedes_id": null
+  },
+  {
+    "notification_id": "N0126",
+    "idempotency_key": "005f9fd60829043ce75b4f3649d8d22c34775edb8a213167db67bfec39cc953a",
+    "decision_id": "B035",
+    "recipient_id": "E012",
+    "kind": "action",
+    "work_ids": [
+      "W104"
+    ],
+    "redacted": false,
+    "content": {
+      "redacted": false,
+      "decision_type": "Budget revision",
+      "decision_text": "Budget revision: Build for program 11; apply revised operational instruction.",
+      "decider_id": "E005",
+      "work_ids": [
+        "W104"
+      ]
+    },
+    "status": "Pending",
+    "supersedes_id": null
+  },
+  {
+    "notification_id": "N0132",
+    "idempotency_key": "ccaa6e0d03c95d83fc00ed31691f9884e3aa858678054400565ce2e5189bcbb2",
+    "decision_id": "B037",
+    "recipient_id": "E012",
+    "kind": "action",
+    "work_ids": [
+      "W004"
+    ],
+    "redacted": false,
+    "content": {
+      "redacted": false,
+      "decision_type": "Reschedule",
+      "decision_text": "Reschedule: Build for program 01; revise agreed deliverable and review obligations.",
+      "decider_id": "E006",
+      "work_ids": [
+        "W004"
+      ]
+    },
+    "status": "Pending",
+    "supersedes_id": null
+  },
+  {
+    "notification_id": "N0134",
+    "idempotency_key": "4897b80c042379103afd5af015d4688fbecd5017a72e97a6a5a7ae459ad6a7dd",
+    "decision_id": "B038",
+    "recipient_id": "E012",
+    "kind": "action",
+    "work_ids": [
+      "W014"
+    ],
+    "redacted": false,
+    "content": {
+      "redacted": false,
+      "decision_type": "Suspend",
+      "decision_text": "Suspend: Launch assets for program 02; apply revised operational instruction.",
+      "decider_id": "E012",
+      "work_ids": [
+        "W014"
+      ]
+    },
+    "status": "Pending",
+    "supersedes_id": null
+  },
+  {
+    "notification_id": "N0144",
+    "idempotency_key": "9484fd0ee9efbf22cfe45ff16fef93a293329de6a773cb227b1257bd91920ca9",
+    "decision_id": "B042",
+    "recipient_id": "E012",
+    "kind": "action",
+    "work_ids": [
+      "W054"
+    ],
+    "redacted": false,
+    "content": {
+      "redacted": false,
+      "decision_type": "Reschedule",
+      "decision_text": "Reschedule: Launch assets for program 06; apply revised operational instruction.",
+      "decider_id": "E012",
+      "work_ids": [
+        "W054"
+      ]
+    },
+    "status": "Pending",
+    "supersedes_id": null
+  },
+  {
+    "notification_id": "N0154",
+    "idempotency_key": "3a2fc051fe7d67879046a71dbf4fb98db579328860e4e23170483fe7a1c0c281",
+    "decision_id": "B044",
+    "recipient_id": "E012",
+    "kind": "action",
+    "work_ids": [
+      "W074"
+    ],
+    "redacted": false,
+    "content": {
+      "redacted": false,
+      "decision_type": "Suspend",
+      "decision_text": "Suspend: Launch assets for program 08; revise agreed deliverable and review obligations.",
+      "decider_id": "E012",
+      "work_ids": [
+        "W074"
+      ]
+    },
+    "status": "Pending",
+    "supersedes_id": null
+  },
+  {
+    "notification_id": "N0167",
+    "idempotency_key": "c94f20af5de35d9931ccf7d9ca8d3d1d4d9dcf8c55c1c379e71be1a86cd81f6a",
+    "decision_id": "B047",
+    "recipient_id": "E012",
+    "kind": "action",
+    "work_ids": [
+      "W104"
+    ],
+    "redacted": false,
+    "content": {
+      "redacted": false,
+      "decision_type": "Budget revision",
+      "decision_text": "Budget revision: Build for program 11; revise agreed deliverable and review obligations.",
+      "decider_id": "E005",
+      "work_ids": [
+        "W104"
+      ]
+    },
+    "status": "Pending",
+    "supersedes_id": null
+  },
+  {
+    "notification_id": "N0173",
+    "idempotency_key": "e8e6ca174e0bcc3852eb2622972f809b6c958497889e98de490c6890628e4598",
+    "decision_id": "B049",
+    "recipient_id": "E012",
+    "kind": "action",
+    "work_ids": [
+      "W004"
+    ],
+    "redacted": false,
+    "content": {
+      "redacted": false,
+      "decision_type": "Reschedule",
+      "decision_text": "Reschedule: Scope for program 01; move milestone by 5 working days.",
+      "decider_id": "E003",
+      "work_ids": [
+        "W004"
+      ]
+    },
+    "status": "Withdrawn",
+    "supersedes_id": null
+  },
+  {
+    "notification_id": "N0180",
+    "idempotency_key": "02c9a03ebf951856778b5b6a82d2f23986e02495af9d67c52f1a550df4bc68f6",
+    "decision_id": "B050",
+    "recipient_id": "E012",
+    "kind": "correction",
+    "work_ids": [
+      "W004"
+    ],
+    "redacted": false,
+    "content": {
+      "redacted": false,
+      "decision_type": "Reverse",
+      "decision_text": "Reverse: Scope for program 01; reverse B049 and withdraw prior instructions.",
+      "decider_id": "E003",
+      "work_ids": [
+        "W004"
+      ]
+    },
+    "status": "Pending",
+    "supersedes_id": null
+  },
+  {
+    "notification_id": "N0189",
+    "idempotency_key": "a035344e8ecbeebf2f3b7cdd1066480e7ee371314855bffda9bf2a2fba5ab758",
+    "decision_id": "B051",
+    "recipient_id": "E012",
+    "kind": "action",
+    "work_ids": [
+      "W024"
+    ],
+    "redacted": false,
+    "content": {
+      "redacted": false,
+      "decision_type": "Cancel",
+      "decision_text": "Cancel: Build for program 03; apply revised operational instruction.",
+      "decider_id": "E005",
+      "work_ids": [
+        "W024"
+      ]
+    },
+    "status": "Pending",
+    "supersedes_id": null
+  },
+  {
+    "notification_id": "N0195",
+    "idempotency_key": "9e3baec9518b8991bfb46f178161ab57771e616b49d3122083a88bf179a2dfb9",
+    "decision_id": "B052",
+    "recipient_id": "E012",
+    "kind": "action",
+    "work_ids": [
+      "W034"
+    ],
+    "redacted": false,
+    "content": {
+      "redacted": false,
+      "decision_type": "Scope change",
+      "decision_text": "Scope change: Build for program 04; revise agreed deliverable and review obligations.",
+      "decider_id": "E006",
+      "work_ids": [
+        "W034"
+      ]
+    },
+    "status": "Pending",
+    "supersedes_id": null
+  },
+  {
+    "notification_id": "N0201",
+    "idempotency_key": "35387a074a268042bb50beecb0b96f25aa62a887954b1a41dc9424429d05ecf0",
+    "decision_id": "B056",
+    "recipient_id": "E012",
+    "kind": "action",
+    "work_ids": [
+      "W074"
+    ],
+    "redacted": false,
+    "content": {
+      "redacted": false,
+      "decision_type": "Scope change",
+      "decision_text": "Scope change: Launch assets for program 08; reassess allocated resources.",
+      "decider_id": "E012",
+      "work_ids": [
+        "W074"
+      ]
+    },
+    "status": "Pending",
+    "supersedes_id": null
+  },
+  {
+    "notification_id": "N0205",
+    "idempotency_key": "bcbdf8ba3743ee01805296154162619591852ea403ec46cd293b0c772151f9bb",
+    "decision_id": "B057",
+    "recipient_id": "E012",
+    "kind": "action",
+    "work_ids": [
+      "W084"
+    ],
+    "redacted": false,
+    "content": {
+      "redacted": false,
+      "decision_type": "Suspend",
+      "decision_text": "Suspend: Scope for program 09; apply revised operational instruction.",
+      "decider_id": "E002",
+      "work_ids": [
+        "W084"
+      ]
+    },
+    "status": "Pending",
+    "supersedes_id": null
+  }
+]

@@ -1,0 +1,124 @@
+[
+  {
+    "decision_id": "B008",
+    "event": "decision_received",
+    "actor": "E030",
+    "detail": {
+      "status": "Approved"
+    }
+  },
+  {
+    "decision_id": "B008",
+    "event": "impact_computed",
+    "actor": "E030",
+    "detail": {
+      "count": 4
+    }
+  },
+  {
+    "decision_id": "B008",
+    "event": "notification_created",
+    "actor": "system",
+    "detail": {
+      "recipient": "E030",
+      "redacted": false,
+      "kind": "action"
+    }
+  },
+  {
+    "decision_id": "B008",
+    "event": "notification_created",
+    "actor": "system",
+    "detail": {
+      "recipient": "E012",
+      "redacted": true,
+      "kind": "action"
+    }
+  },
+  {
+    "decision_id": "B008",
+    "event": "notification_created",
+    "actor": "system",
+    "detail": {
+      "recipient": "E015",
+      "redacted": true,
+      "kind": "action"
+    }
+  },
+  {
+    "decision_id": "B010",
+    "event": "decision_received",
+    "actor": "E030",
+    "detail": {
+      "status": "Approved"
+    }
+  },
+  {
+    "decision_id": "B010",
+    "event": "impact_computed",
+    "actor": "E030",
+    "detail": {
+      "count": 4
+    }
+  },
+  {
+    "decision_id": "B010",
+    "event": "action_reconciled",
+    "actor": "system",
+    "detail": {
+      "notification": "N0038",
+      "from": "Pending",
+      "to": "Withdrawn"
+    }
+  },
+  {
+    "decision_id": "B010",
+    "event": "action_reconciled",
+    "actor": "system",
+    "detail": {
+      "notification": "N0039",
+      "from": "Pending",
+      "to": "Withdrawn"
+    }
+  },
+  {
+    "decision_id": "B010",
+    "event": "action_reconciled",
+    "actor": "system",
+    "detail": {
+      "notification": "N0040",
+      "from": "Pending",
+      "to": "Withdrawn"
+    }
+  },
+  {
+    "decision_id": "B010",
+    "event": "notification_created",
+    "actor": "system",
+    "detail": {
+      "recipient": "E030",
+      "redacted": false,
+      "kind": "correction"
+    }
+  },
+  {
+    "decision_id": "B010",
+    "event": "notification_created",
+    "actor": "system",
+    "detail": {
+      "recipient": "E012",
+      "redacted": true,
+      "kind": "correction"
+    }
+  },
+  {
+    "decision_id": "B010",
+    "event": "notification_created",
+    "actor": "system",
+    "detail": {
+      "recipient": "E015",
+      "redacted": true,
+      "kind": "correction"
+    }
+  }
+]

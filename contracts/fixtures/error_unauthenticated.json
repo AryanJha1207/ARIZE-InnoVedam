@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "unauthenticated",
+    "message": "Missing or invalid X-User header",
+    "details": {}
+  }
+}

@@ -1,0 +1,152 @@
+{
+  "program_id": "P008",
+  "nodes": [
+    {
+      "id": "W071",
+      "label": "W071: Scope",
+      "status": "Open",
+      "owner_id": "E002",
+      "team": "Product",
+      "visibility": "Internal",
+      "impact_kind": null
+    },
+    {
+      "id": "W072",
+      "label": "W072: Build",
+      "status": "Open",
+      "owner_id": "E005",
+      "team": "Engineering",
+      "visibility": "Internal",
+      "impact_kind": null
+    },
+    {
+      "id": "W073",
+      "label": "W073: QA",
+      "status": "Open",
+      "owner_id": "E006",
+      "team": "Engineering",
+      "visibility": "Internal",
+      "impact_kind": null
+    },
+    {
+      "id": "W074",
+      "label": "W074: Launch assets",
+      "status": "Open",
+      "owner_id": "E012",
+      "team": "Marketing",
+      "visibility": "Internal",
+      "impact_kind": "direct"
+    },
+    {
+      "id": "W075",
+      "label": "W075: Sales enablement",
+      "status": "Open",
+      "owner_id": "E015",
+      "team": "Sales",
+      "visibility": "Internal",
+      "impact_kind": "indirect"
+    },
+    {
+      "id": "W076",
+      "label": "W076: Support training",
+      "status": "Closed",
+      "owner_id": "E017",
+      "team": "Support",
+      "visibility": "Internal",
+      "impact_kind": "indirect"
+    },
+    {
+      "id": "W077",
+      "label": "W077: Budget",
+      "status": "Open",
+      "owner_id": "E020",
+      "team": "Finance",
+      "visibility": "Confidential",
+      "impact_kind": null
+    },
+    {
+      "id": "W078",
+      "label": "W078: Contract",
+      "status": "Open",
+      "owner_id": "E023",
+      "team": "Legal",
+      "visibility": "Confidential",
+      "impact_kind": null
+    },
+    {
+      "id": "W079",
+      "label": "W079: Delivery",
+      "status": "Open",
+      "owner_id": "E027",
+      "team": "Operations",
+      "visibility": "Internal",
+      "impact_kind": null
+    },
+    {
+      "id": "W080",
+      "label": "W080: Security review",
+      "status": "Open",
+      "owner_id": "E030",
+      "team": "Security",
+      "visibility": "Confidential",
+      "impact_kind": "root"
+    }
+  ],
+  "edges": [
+    {
+      "source": "W071",
+      "target": "W072",
+      "relationship": "requires"
+    },
+    {
+      "source": "W072",
+      "target": "W073",
+      "relationship": "requires"
+    },
+    {
+      "source": "W071",
+      "target": "W074",
+      "relationship": "requires"
+    },
+    {
+      "source": "W074",
+      "target": "W075",
+      "relationship": "requires"
+    },
+    {
+      "source": "W072",
+      "target": "W076",
+      "relationship": "requires"
+    },
+    {
+      "source": "W077",
+      "target": "W078",
+      "relationship": "requires"
+    },
+    {
+      "source": "W073",
+      "target": "W079",
+      "relationship": "requires"
+    },
+    {
+      "source": "W078",
+      "target": "W079",
+      "relationship": "requires"
+    },
+    {
+      "source": "W072",
+      "target": "W080",
+      "relationship": "requires"
+    },
+    {
+      "source": "W080",
+      "target": "W074",
+      "relationship": "requires"
+    },
+    {
+      "source": "W074",
+      "target": "W076",
+      "relationship": "requires"
+    }
+  ]
+}

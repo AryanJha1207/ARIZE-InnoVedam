@@ -65,6 +65,14 @@ def create_app() -> FastAPI:
     async def _any(_, e):
         return JSONResponse(error_body("internal_error", "Unexpected server error"), status_code=500)
 
+    # Mock mode branch
+    if os.getenv("MOCK_API") == "1":
+        from app.services import mock
+        auth.set_directory(mock.employees_by_id().get)
+        app.include_router(mock.mock_public_router)
+        app.include_router(mock.mock_router, dependencies=[Depends(auth.require_user)])
+        return app
+
     # Wire employee directory (prompt 3 replaces this with the DB; prompt 2 adds mock mode)
     _wire_directory()
 

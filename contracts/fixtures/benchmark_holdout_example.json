@@ -1,0 +1,11 @@
+{
+  "total_decisions": 12,
+  "precision": 1.0,
+  "recall": 1.0,
+  "f1": 1.0,
+  "redaction_accuracy": 1.0,
+  "details": {
+    "dev_decisions": 48,
+    "holdout_decisions": 12
+  }
+}

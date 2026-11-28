@@ -1,0 +1,22 @@
+{
+  "notification_id": "N0005",
+  "idempotency_key": "3a774e34644bbb5c679f595e807ffa3685787aa3131373a3ab28744a258fd47b",
+  "decision_id": "B001",
+  "recipient_id": "E012",
+  "kind": "action",
+  "work_ids": [
+    "W004"
+  ],
+  "redacted": false,
+  "content": {
+    "redacted": false,
+    "decision_type": "Budget revision",
+    "decision_text": "Budget revision: Build for program 01; apply revised operational instruction.",
+    "decider_id": "E006",
+    "work_ids": [
+      "W004"
+    ]
+  },
+  "status": "Acknowledged",
+  "supersedes_id": null
+}

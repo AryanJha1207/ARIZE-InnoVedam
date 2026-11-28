@@ -1,0 +1,11 @@
+{
+  "decision_type": "Suspend",
+  "program_id": "P008",
+  "root_work_id": "W080",
+  "deliverable": "Security review",
+  "reverses_id": null,
+  "instruction": "move milestone by 5 working days",
+  "confidentiality_hint": "Confidential",
+  "missing": [],
+  "confidence": 0.98
+}

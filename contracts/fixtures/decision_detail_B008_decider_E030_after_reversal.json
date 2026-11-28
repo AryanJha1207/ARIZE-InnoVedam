@@ -1,0 +1,269 @@
+{
+  "decision_id": "B008",
+  "timestamp": "2026-09-22 11:00:00",
+  "program_id": "P008",
+  "root_work_id": "W080",
+  "decider_id": "E030",
+  "decision_type": "Suspend",
+  "status": "Reversed",
+  "visibility": "Confidential",
+  "reverses_id": null,
+  "decision_text": "Suspend: Security review for program 08; move milestone by 5 working days.",
+  "impacts": [
+    {
+      "work_id": "W080",
+      "depth": 0,
+      "kind": "root",
+      "via_work_id": null,
+      "path": [
+        "W080"
+      ],
+      "owner_id": "E030",
+      "work_status": "Open",
+      "notify_owner": true,
+      "reason": "root"
+    },
+    {
+      "work_id": "W074",
+      "depth": 1,
+      "kind": "direct",
+      "via_work_id": "W080",
+      "path": [
+        "W080",
+        "W074"
+      ],
+      "owner_id": "E012",
+      "work_status": "Open",
+      "notify_owner": true,
+      "reason": "W080 -> W074"
+    },
+    {
+      "work_id": "W075",
+      "depth": 2,
+      "kind": "indirect",
+      "via_work_id": "W074",
+      "path": [
+        "W080",
+        "W074",
+        "W075"
+      ],
+      "owner_id": "E015",
+      "work_status": "Open",
+      "notify_owner": true,
+      "reason": "W080 -> W074 -> W075"
+    },
+    {
+      "work_id": "W076",
+      "depth": 2,
+      "kind": "indirect",
+      "via_work_id": "W074",
+      "path": [
+        "W080",
+        "W074",
+        "W076"
+      ],
+      "owner_id": "E017",
+      "work_status": "Closed",
+      "notify_owner": false,
+      "reason": "W080 -> W074 -> W076"
+    }
+  ],
+  "notifications": [
+    {
+      "notification_id": "N0038",
+      "idempotency_key": "935b3d095010dbe50a93d0370119015b9f59fa1470521649d20e422540c670be",
+      "decision_id": "B008",
+      "recipient_id": "E030",
+      "kind": "action",
+      "work_ids": [
+        "W080"
+      ],
+      "redacted": false,
+      "content": {
+        "redacted": false,
+        "decision_type": "Suspend",
+        "decision_text": "Suspend: Security review for program 08; move milestone by 5 working days.",
+        "decider_id": "E030",
+        "work_ids": [
+          "W080"
+        ]
+      },
+      "status": "Withdrawn",
+      "supersedes_id": null
+    },
+    {
+      "notification_id": "N0039",
+      "idempotency_key": "c3b3a92b1581914131b869bf1af9e9e02d2fe3805d00c0dbb8b21dd3e0257d14",
+      "decision_id": "B008",
+      "recipient_id": "E012",
+      "kind": "action",
+      "work_ids": [
+        "W074"
+      ],
+      "redacted": true,
+      "content": {
+        "redacted": true,
+        "items": [
+          {
+            "work_id": "W074",
+            "deliverable": "Launch assets",
+            "program_id": "P008",
+            "due_date": "2026-10-02"
+          }
+        ],
+        "safe_context": "A confidential decision affects the work items listed. Review them with your manager."
+      },
+      "status": "Withdrawn",
+      "supersedes_id": null
+    },
+    {
+      "notification_id": "N0040",
+      "idempotency_key": "ad7dc1d15b123c6561d659334453a1ab029db7436263a07543241d9bec27e482",
+      "decision_id": "B008",
+      "recipient_id": "E015",
+      "kind": "action",
+      "work_ids": [
+        "W075"
+      ],
+      "redacted": true,
+      "content": {
+        "redacted": true,
+        "items": [
+          {
+            "work_id": "W075",
+            "deliverable": "Sales enablement",
+            "program_id": "P008",
+            "due_date": "2026-10-03"
+          }
+        ],
+        "safe_context": "A confidential decision affects the work items listed. Review them with your manager."
+      },
+      "status": "Withdrawn",
+      "supersedes_id": null
+    }
+  ],
+  "audit_events": [
+    {
+      "decision_id": "B008",
+      "event": "decision_received",
+      "actor": "E030",
+      "detail": {
+        "status": "Approved"
+      }
+    },
+    {
+      "decision_id": "B008",
+      "event": "impact_computed",
+      "actor": "E030",
+      "detail": {
+        "count": 4
+      }
+    },
+    {
+      "decision_id": "B008",
+      "event": "notification_created",
+      "actor": "system",
+      "detail": {
+        "recipient": "E030",
+        "redacted": false,
+        "kind": "action"
+      }
+    },
+    {
+      "decision_id": "B008",
+      "event": "notification_created",
+      "actor": "system",
+      "detail": {
+        "recipient": "E012",
+        "redacted": true,
+        "kind": "action"
+      }
+    },
+    {
+      "decision_id": "B008",
+      "event": "notification_created",
+      "actor": "system",
+      "detail": {
+        "recipient": "E015",
+        "redacted": true,
+        "kind": "action"
+      }
+    },
+    {
+      "decision_id": "B010",
+      "event": "decision_received",
+      "actor": "E030",
+      "detail": {
+        "status": "Approved"
+      }
+    },
+    {
+      "decision_id": "B010",
+      "event": "impact_computed",
+      "actor": "E030",
+      "detail": {
+        "count": 4
+      }
+    },
+    {
+      "decision_id": "B010",
+      "event": "action_reconciled",
+      "actor": "system",
+      "detail": {
+        "notification": "N0038",
+        "from": "Pending",
+        "to": "Withdrawn"
+      }
+    },
+    {
+      "decision_id": "B010",
+      "event": "action_reconciled",
+      "actor": "system",
+      "detail": {
+        "notification": "N0039",
+        "from": "Pending",
+        "to": "Withdrawn"
+      }
+    },
+    {
+      "decision_id": "B010",
+      "event": "action_reconciled",
+      "actor": "system",
+      "detail": {
+        "notification": "N0040",
+        "from": "Pending",
+        "to": "Withdrawn"
+      }
+    },
+    {
+      "decision_id": "B010",
+      "event": "notification_created",
+      "actor": "system",
+      "detail": {
+        "recipient": "E030",
+        "redacted": false,
+        "kind": "correction"
+      }
+    },
+    {
+      "decision_id": "B010",
+      "event": "notification_created",
+      "actor": "system",
+      "detail": {
+        "recipient": "E012",
+        "redacted": true,
+        "kind": "correction"
+      }
+    },
+    {
+      "decision_id": "B010",
+      "event": "notification_created",
+      "actor": "system",
+      "detail": {
+        "recipient": "E015",
+        "redacted": true,
+        "kind": "correction"
+      }
+    }
+  ]
+}
