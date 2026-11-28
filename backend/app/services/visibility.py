@@ -105,15 +105,17 @@ def visible_notifications(
     org: Org | None = None,
 ) -> list[Notification]:
     """Filter notifications: recipients see own; decider/manager see all if cleared."""
-    is_decider = getattr(decision, "decider_id", None) == viewer.employee_id
+    decider_id = decision.get("decider_id") if isinstance(decision, dict) else getattr(decision, "decider_id", None)
+    dec_vis = decision.get("visibility") if isinstance(decision, dict) else getattr(decision, "visibility", "Internal")
+
+    is_decider = decider_id == viewer.employee_id
 
     is_manager = False
-    if org and getattr(decision, "decider_id", None):
-        decider_emp = org.employees_by_id.get(decision.decider_id)
+    if org and decider_id:
+        decider_emp = org.employees_by_id.get(decider_id)
         if decider_emp and decider_emp.manager_id == viewer.employee_id:
             is_manager = True
 
-    dec_vis = getattr(decision, "visibility", "Internal")
     if (is_decider or is_manager) and can_view(viewer, dec_vis):
         return notifs
 

@@ -58,7 +58,7 @@ def build_detail(conn: sqlite3.Connection, row: dict[str, Any], viewer: Employee
             recipient_id=n["recipient_id"],
             kind=n["kind"],
             work_ids=n["work_ids"],
-            redacted=bool(n.get("redacted", False)),
+            redacted=bool(n.get("content", {}).get("redacted", False)),
             content=n["content"],
             status=n["status"],
             supersedes_id=n.get("supersedes_id"),

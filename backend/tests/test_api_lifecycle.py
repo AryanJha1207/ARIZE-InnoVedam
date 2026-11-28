@@ -307,15 +307,21 @@ def test_message_polish_guard(monkeypatch):
     assert msg == "Safe review notice"
 
 
-@pytest.mark.xfail(reason="Reversals are implemented in Prompt 6")
-def test_reversal_path_xfail(db_client, db_env):
-    """Approving a Reverse decision routes to reversal.apply_reversal (raising 501 until Prompt 6)."""
+def test_reversal_path_routes_to_apply_reversal(db_client, db_env):
+    """Approving/processing a Reverse decision routes to reversal.apply_reversal."""
     conn = connect(str(db_env))
     reversals = [d for d in repo.list_decisions(conn) if d.get("decision_type") == "Reverse"]
     assert len(reversals) > 0
-    rev_id = reversals[0]["decision_id"]
-    decider = reversals[0]["decider_id"]
+    rev = reversals[0]
+    rev_id = rev["decision_id"]
+    decider = rev["decider_id"]
+    target_id = rev["reverses_id"]
     conn.close()
 
+    # Process target first so it is Approved and processed
+    db_client.post(f"/api/decisions/{target_id}/process", headers={"X-User": decider})
+
     r = db_client.post(f"/api/decisions/{rev_id}/process", headers={"X-User": decider})
-    assert r.status_code == 501
+    assert r.status_code == 200
+    assert r.json()["decision_type"] == "Reverse"
+    assert r.json()["status"] == "Approved"

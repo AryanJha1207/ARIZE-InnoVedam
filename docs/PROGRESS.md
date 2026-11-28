@@ -43,7 +43,14 @@
   - `backend/app/api/decisions.py`: mounted endpoints `POST /{id}/approve`, `POST /{id}/process`, `GET /{id}/preview`.
   - Parity verified: exact match with B1 reference engine on affected items, recipients, and redactions.
   - 76 tests (75 passed, 1 xpassed).
-- [ ] **P6 — Benchmark runner & Reversals**
+- [x] **P6 — Reversals (R5), action transitions, resolve, notifications & audit endpoints**
+  - `backend/app/services/reversal.py`: `apply_reversal(conn, reversal_decision, actor)` using stored scope (never recomputes impact), reconciles target notifications (Pending -> Withdrawn, others -> ReviewRequired + review item), creates correction notifications for all original recipients with reversal's own visibility.
+  - `backend/app/services/lifecycle.py`: `reverse_decision` with authorization checks (decider or decider manager), idempotent on replay, creates Approved `Reverse` decision and applies reversal.
+  - `backend/app/services/actions.py`: `transition` (recipient only, invalid transition 409 with allowed transitions, Blocked review item creation & unblock resolution), `resolve` (decider/manager only, withdraw -> Withdrawn, compensated -> Completed), `list_notifications` (mine vs all with visibility filtering).
+  - `backend/app/api/notifications.py`: `GET /api/notifications`, `POST /{id}/transition`, `POST /{id}/resolve`.
+  - `backend/app/api/audit.py`: `GET /api/audit` with limit and clearance-based event redaction.
+  - `backend/app/api/decisions.py`: `POST /{id}/reverse`.
+  - 88 tests green across entire test suite.
 - [ ] **P7 — Frontend: Decision Analysis**
 - [ ] **P8 — Frontend: Impact Explorer (React Flow)**
 - [ ] **P9 — Frontend: Action Centre + Dashboard + Audit**
@@ -76,3 +83,8 @@ Built: `services/visibility.py`, updated `services/decisions.py` and `api/decisi
 P5 done: Approve/process/preview pipeline (R1–R4).
 Built: `services/pipeline.py`, `services/lifecycle.py`, `services/messaging.py`, `services/reversal.py` stub, `tests/test_api_lifecycle.py`.
 75 passed, 1 xpassed. Verified idempotent approval, authorization guards (403 for unauthorized approver), closed root pass-through handling, and exact parity with B1 engine.
+
+### P6 — 2026-11-28
+P6 done: Reversals (R5), action transitions, resolve, notifications & audit endpoints.
+Built: `services/reversal.py`, `services/actions.py`, `api/notifications.py`, `api/audit.py`, updated `services/lifecycle.py`, `api/decisions.py`, `tests/test_api_reversal.py`, `tests/test_api_actions.py`.
+88 tests pass. P008 story matches fixtures, reversal uses stored scope, correction notifications carry reversal decision ID, transitions enforced, audit events redacted.

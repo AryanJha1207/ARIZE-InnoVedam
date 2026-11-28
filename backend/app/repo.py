@@ -377,6 +377,7 @@ def list_notifications(
     decision_id: str | None = None,
     recipient_id: str | None = None,
     status: str | None = None,
+    kind: str | None = None,
 ) -> list[dict[str, Any]]:
     query = "SELECT * FROM notifications WHERE 1=1"
     params: list[Any] = []
@@ -389,6 +390,9 @@ def list_notifications(
     if status:
         query += " AND status = ?"
         params.append(status)
+    if kind:
+        query += " AND kind = ?"
+        params.append(kind)
     query += " ORDER BY created_at ASC, notification_id ASC"
     cur = conn.execute(query, params)
     res = []

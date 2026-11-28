@@ -1,0 +1,284 @@
+"""Action management: transitions, resolve, and notification queries."""
+from __future__ import annotations
+
+import json
+import sqlite3
+from typing import Any
+
+from app import repo
+from app.db import tx
+from app.schemas import Employee, Notification
+from app.services import orgcache, visibility
+from app.services.errors import ApiError
+
+ACTION_TRANSITIONS: dict[str, set[str]] = {
+    "Pending": {"Acknowledged", "Blocked"},
+    "Acknowledged": {"InProgress", "Blocked"},
+    "InProgress": {"Completed", "Blocked"},
+    "Blocked": {"InProgress"},
+    "Completed": set(),
+    "Withdrawn": set(),
+    "ReviewRequired": set(),
+}
+
+
+def can_transition(current: str, target: str) -> bool:
+    """Return True if target status is allowed from current status."""
+    return target in ACTION_TRANSITIONS.get(current, set())
+
+
+def transition(
+    conn: sqlite3.Connection,
+    notification_id: str,
+    viewer: Employee,
+    to_status: str,
+    note: str | None = None,
+) -> Notification:
+    """Transition notification status. Only recipient can transition."""
+    with tx(conn):
+        notif_row = repo.get_notification(conn, notification_id)
+        if notif_row is None:
+            raise ApiError(404, "not_found", f"Notification {notification_id} not found")
+
+        recipient_id = notif_row["recipient_id"]
+        if viewer.employee_id != recipient_id:
+            raise ApiError(
+                403,
+                "forbidden",
+                "Actor cannot transition a notification owned by another user",
+                details={"recipient_id": recipient_id, "actor_id": viewer.employee_id},
+            )
+
+        current_status = notif_row["status"]
+        allowed = sorted(list(ACTION_TRANSITIONS.get(current_status, set())))
+
+        if not can_transition(current_status, to_status):
+            raise ApiError(
+                409,
+                "conflict",
+                f"Invalid state transition from {current_status} to {to_status}",
+                details={
+                    "current_status": current_status,
+                    "requested_status": to_status,
+                    "allowed": allowed,
+                },
+            )
+
+        # Update notification history
+        history = list(notif_row.get("history", []))
+        history.append(f"Status changed from {current_status} to {to_status}")
+
+        repo.update_notification(
+            conn,
+            notification_id,
+            status=to_status,
+            history_json=json.dumps(history),
+        )
+
+        # Insert action log
+        repo.insert_action_log(
+            conn,
+            notification_id=notification_id,
+            from_status=current_status,
+            to_status=to_status,
+            actor=viewer.employee_id,
+            note=note or "",
+        )
+
+        # Audit event
+        event_name = "acknowledged" if to_status == "Acknowledged" else "status_changed"
+        repo.append_audit(
+            conn,
+            notif_row["decision_id"],
+            event_name,
+            viewer.employee_id,
+            {
+                "notification": notification_id,
+                "from": current_status,
+                "to": to_status,
+                "note": note or "",
+            },
+        )
+
+        # If to_status == 'Blocked' -> open review item
+        if to_status == "Blocked":
+            rev_id = repo.next_id(conn, "review", "R{:04d}")
+            reason = f"Blocked: {note}" if note else f"Blocked by {viewer.employee_id}"
+            repo.insert_review(
+                conn,
+                review_id=rev_id,
+                decision_id=notif_row["decision_id"],
+                notification_id=notification_id,
+                reason=reason,
+                state="Open",
+            )
+        # If unblocking (Blocked -> InProgress) -> resolve open review items
+        elif current_status == "Blocked" and to_status == "InProgress":
+            conn.execute(
+                """UPDATE review_queue
+                   SET state = 'Resolved', resolved_at = ?
+                   WHERE notification_id = ? AND state = 'Open'""",
+                (repo.now_iso(), notification_id),
+            )
+
+    updated = repo.get_notification(conn, notification_id)
+    return Notification(
+        notification_id=updated["notification_id"],
+        idempotency_key=updated["idempotency_key"],
+        decision_id=updated["decision_id"],
+        recipient_id=updated["recipient_id"],
+        kind=updated["kind"],
+        work_ids=updated["work_ids"],
+        redacted=bool(updated.get("content", {}).get("redacted", False)),
+        content=updated["content"],
+        status=updated["status"],
+        supersedes_id=updated.get("supersedes_id"),
+    )
+
+
+def resolve(
+    conn: sqlite3.Connection,
+    notification_id: str,
+    viewer: Employee,
+    action: str,
+    note: str | None = None,
+) -> Notification:
+    """Resolve a ReviewRequired notification. Only decider/manager of the decision can resolve."""
+    with tx(conn):
+        notif_row = repo.get_notification(conn, notification_id)
+        if notif_row is None:
+            raise ApiError(404, "not_found", f"Notification {notification_id} not found")
+
+        current_status = notif_row["status"]
+        if current_status != "ReviewRequired":
+            raise ApiError(
+                409,
+                "conflict",
+                f"Notification {notification_id} is not ReviewRequired (current: {current_status})",
+            )
+
+        # Find decider: for a notification on B010, the decider is B010's decider;
+        # if on original decision B008, B008's decider.
+        dec = repo.get_decision(conn, notif_row["decision_id"])
+        if not dec:
+            raise ApiError(404, "not_found", f"Decision {notif_row['decision_id']} not found")
+
+        org = orgcache.get_org(conn)
+        decider_emp = org.employees_by_id.get(dec["decider_id"])
+        is_decider = viewer.employee_id == dec["decider_id"]
+        is_manager = decider_emp is not None and decider_emp.manager_id == viewer.employee_id
+
+        if not (is_decider or is_manager):
+            raise ApiError(403, "forbidden", "Only the decider or decider manager can resolve review items")
+
+        if action == "withdraw":
+            to_status = "Withdrawn"
+        elif action == "compensated":
+            to_status = "Completed"
+        else:
+            raise ApiError(400, "bad_request", f"Invalid resolve action {action}. Must be 'withdraw' or 'compensated'.")
+
+        history = list(notif_row.get("history", []))
+        history.append(f"Status resolved from ReviewRequired to {to_status}")
+
+        repo.update_notification(
+            conn,
+            notification_id,
+            status=to_status,
+            history_json=json.dumps(history),
+        )
+
+        repo.insert_action_log(
+            conn,
+            notification_id=notification_id,
+            from_status=current_status,
+            to_status=to_status,
+            actor=viewer.employee_id,
+            note=note or f"Resolved via {action}",
+        )
+
+        repo.append_audit(
+            conn,
+            notif_row["decision_id"],
+            "resolved",
+            viewer.employee_id,
+            {
+                "notification": notification_id,
+                "action": action,
+                "to": to_status,
+                "note": note or "",
+            },
+        )
+
+        # Mark review item resolved
+        conn.execute(
+            """UPDATE review_queue
+               SET state = 'Resolved', resolved_at = ?
+               WHERE notification_id = ? AND state = 'Open'""",
+            (repo.now_iso(), notification_id),
+        )
+
+    updated = repo.get_notification(conn, notification_id)
+    return Notification(
+        notification_id=updated["notification_id"],
+        idempotency_key=updated["idempotency_key"],
+        decision_id=updated["decision_id"],
+        recipient_id=updated["recipient_id"],
+        kind=updated["kind"],
+        work_ids=updated["work_ids"],
+        redacted=bool(updated.get("content", {}).get("redacted", False)),
+        content=updated["content"],
+        status=updated["status"],
+        supersedes_id=updated.get("supersedes_id"),
+    )
+
+
+def list_notifications(
+    conn: sqlite3.Connection,
+    viewer: Employee,
+    mine: bool = True,
+    decision_id: str | None = None,
+    status: str | None = None,
+) -> list[Notification]:
+    """List notifications.
+
+    mine=True: only recipient == viewer.
+    mine=False: filter via visibility.visible_notifications over the requested decisions.
+    """
+    org = orgcache.get_org(conn)
+    recipient_id = viewer.employee_id if mine else None
+
+    raw = repo.list_notifications(conn, decision_id=decision_id, recipient_id=recipient_id, status=status)
+    models = [
+        Notification(
+            notification_id=n["notification_id"],
+            idempotency_key=n["idempotency_key"],
+            decision_id=n["decision_id"],
+            recipient_id=n["recipient_id"],
+            kind=n["kind"],
+            work_ids=n["work_ids"],
+            redacted=bool(n.get("content", {}).get("redacted", False)),
+            content=n["content"],
+            status=n["status"],
+            supersedes_id=n.get("supersedes_id"),
+        )
+        for n in raw
+    ]
+
+    if mine:
+        return models
+
+    # Group by decision and apply visible_notifications
+    res: list[Notification] = []
+    by_dec: dict[str, list[Notification]] = {}
+    for m in models:
+        by_dec.setdefault(m.decision_id, []).append(m)
+
+    for d_id, notifs in by_dec.items():
+        dec = repo.get_decision(conn, d_id)
+        if not dec:
+            continue
+        filtered = visibility.visible_notifications(notifs, dec, viewer, org)
+        res.extend(filtered)
+
+    return res

@@ -35,8 +35,17 @@ The system analyzes the downstream impact of approved business decisions on work
     - `run_impact_pipeline(conn, decision, actor)`: Coordinates impact discovery, impact persistence, recipient notifications (with SHA-256 idempotency key check), and audit event generation (`impact_computed`, `notification_created`).
 - **[`backend/app/services/messaging.py`](file:///backend/app/services/messaging.py)**
   - *Handles:* Notification message rendering with confidentiality guard. If `LLM_ENABLED=1` and polished text leaks secret tokens, automatically falls back to deterministic safe text.
-- **[`backend/app/services/reversal.py`](file:///backend/app/services/reversal.py)**
-  - *Handles:* Reversal stub (`apply_reversal` raises 501 until Prompt 6).
+- **[`backend/app/services/reversal.py`](file:///backend/app/services/reversal.py)** *(P6)*
+  - *Handles:* Reversal execution (R5).
+  - *Functions:*
+    - `apply_reversal(conn, reversal_decision, actor)`: Reuses stored scope (`repo.load_impact`); reconciles target decision notifications (`Pending` -> `Withdrawn`, active -> `ReviewRequired` + review item); generates correction notifications for all original recipients redacted by reversal's own visibility; sets target decision status to `Reversed`. Idempotent on replay.
+- **[`backend/app/services/actions.py`](file:///backend/app/services/actions.py)** *(P6)*
+  - *Handles:* Action status transitions, review queue resolution, and notification queries.
+  - *Functions:*
+    - `can_transition(current, target)`: Verifies allowed transitions according to `ACTION_TRANSITIONS`.
+    - `transition(conn, notification_id, viewer, to_status, note)`: Only recipient can transition (403 otherwise); returns 409 conflict with allowed list if invalid; opens review item if `Blocked`, resolves review item if `Blocked -> InProgress`.
+    - `resolve(conn, notification_id, viewer, action, note)`: Decider or manager only; resolves `ReviewRequired` notifications (`withdraw` -> `Withdrawn`, `compensated` -> `Completed`).
+    - `list_notifications(conn, viewer, mine, decision_id, status)`: `mine=True` returns viewer's own notifications; `mine=False` passes through `visibility.visible_notifications`.
 
 #### Restricted-View Layer (`backend/app/services/visibility.py`) *(P4)*
 - **[`backend/app/services/visibility.py`](file:///backend/app/services/visibility.py)**
@@ -90,17 +99,22 @@ The system analyzes the downstream impact of approved business decisions on work
 
 #### API Routers (`backend/app/api/`)
 Auto-discovered by `app/main.py`. Any file exposing `router` is mounted with `X-User` auth; `public_router` is mounted without auth.
-- **[`backend/app/api/decisions.py`](file:///backend/app/api/decisions.py)** *(P4 & P5)*:
+- **[`backend/app/api/decisions.py`](file:///backend/app/api/decisions.py)** *(P4, P5, P6)*:
   - `POST /api/decisions` (201, accepts `CreateDecisionRequest`, creates Draft)
   - `GET /api/decisions` (lists decisions with status/program filtering, visibility redacted)
   - `GET /api/decisions/{id}/preview` (read-only preview of impact and recipients)
   - `POST /api/decisions/{id}/approve` (approves draft and triggers pipeline)
   - `POST /api/decisions/{id}/process` (processes approved workbook decision)
+  - `POST /api/decisions/{id}/reverse` (creates Approved Reverse decision and applies reversal; idempotent)
   - `GET /api/decisions/{id}` (returns visibility redacted `DecisionDetail`)
 - **[`backend/app/api/admin.py`](file:///backend/app/api/admin.py)**: `POST /api/import` accepts optional file upload to reseed DB.
 - **[`backend/app/api/org.py`](file:///backend/app/api/org.py)**: `GET /api/health` (public), `GET /api/employees` (public, reads DB via `repo.list_employees` with workbook fallback).
-- **[`backend/app/api/notifications.py`](file:///backend/app/api/notifications.py)**: Placeholder router for recipient notification feed & transitions (Prompt 6).
-- **[`backend/app/api/audit.py`](file:///backend/app/api/audit.py)**: Placeholder router for audit logs (Prompt 6).
+- **[`backend/app/api/notifications.py`](file:///backend/app/api/notifications.py)** *(P6)*:
+  - `GET /api/notifications` (lists notifications, `mine: bool = True`, `decision_id`, `status`)
+  - `POST /api/notifications/{id}/transition` (transitions action status)
+  - `POST /api/notifications/{id}/resolve` (resolves `ReviewRequired` notifications)
+- **[`backend/app/api/audit.py`](file:///backend/app/api/audit.py)** *(P6)*:
+  - `GET /api/audit` (returns audit events ascending by seq; details redacted if viewer lacks clearance)
 - *Note on `api/ai.py`:* Owned by B3 (LLM interpreter). Do NOT touch or overwrite.
 
 #### Main Application (`backend/app/main.py`)

@@ -1,9 +1,11 @@
-"""Decisions router: creation, listing, detail, lifecycle (approve, process, preview)."""
+"""Decisions router: creation, listing, detail, lifecycle (approve, process, preview, reverse)."""
 from __future__ import annotations
 
 import sqlite3
+from typing import Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Body, Depends, Query
+from pydantic import BaseModel
 
 from app.db import get_db
 from app.schemas import CreateDecisionRequest, DecisionDetail, DecisionSummary, Employee
@@ -11,6 +13,10 @@ from app.services import decisions, lifecycle
 from app.services.auth import require_user
 
 router = APIRouter(prefix="/api/decisions")
+
+
+class ReverseBody(BaseModel):
+    text: Optional[str] = None
 
 
 @router.post("", status_code=201, response_model=DecisionDetail)
@@ -58,6 +64,17 @@ def process_decision(
     viewer: Employee = Depends(require_user),
 ):
     return lifecycle.process_decision(db, decision_id, viewer)
+
+
+@router.post("/{decision_id}/reverse", response_model=DecisionDetail)
+def reverse_decision(
+    decision_id: str,
+    body: Optional[ReverseBody] = Body(default=None),
+    db: sqlite3.Connection = Depends(get_db),
+    viewer: Employee = Depends(require_user),
+):
+    text = body.text if body else None
+    return lifecycle.reverse_decision(db, decision_id, viewer, text=text)
 
 
 @router.get("/{decision_id}", response_model=DecisionDetail)
