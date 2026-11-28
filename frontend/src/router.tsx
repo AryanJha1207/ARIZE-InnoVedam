@@ -84,13 +84,29 @@ const wrap = (El: React.ComponentType, legacy = false) => (
   </Suspense>
 )
 
+const DefaultLandingRedirect: React.FC = () => {
+  let target = '/overview'
+  try {
+    const raw = localStorage.getItem('ripple_settings_v1')
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      if (typeof parsed?.account?.defaultLandingPage === 'string' && parsed.account.defaultLandingPage.startsWith('/')) {
+        target = parsed.account.defaultLandingPage
+      }
+    }
+  } catch {
+    // fallback to /overview
+  }
+  return <Navigate to={target} replace />
+}
+
 export const router = createBrowserRouter([
   // ── Primary RIPPLE App ───────────────────────────────────────────
   {
     path: '/',
     element: <AppShell />,
     children: [
-      { index: true, element: <Navigate to="/overview" replace /> },
+      { index: true, element: <DefaultLandingRedirect /> },
       { path: 'overview',       element: wrap(Overview) },
       { path: 'decisions',      element: wrap(Decisions) },
       { path: 'impact-explorer', element: wrap(ImpactExplorer) },

@@ -13,7 +13,8 @@ import {
 } from 'lucide-react'
 import { useLayout } from '@/context/layout'
 import { useRippleToast } from '@/context/toast'
-import { demoCurrentUser, demoUnreadCount } from '@/data/demo'
+import { useRippleSettings } from '@/context/settings'
+import { demoUnreadCount } from '@/data/demo'
 import { cn } from '@/lib/cn'
 
 const PAGE_TITLES: Record<string, { title: string; breadcrumb: string[] }> = {
@@ -33,6 +34,8 @@ export const TopNav: React.FC = () => {
   const { setMobileNavOpen, setNotificationPanelOpen, setSearchOpen, userDropdownOpen, setUserDropdownOpen } =
     useLayout()
   const { info } = useRippleToast()
+  const { settings } = useRippleSettings()
+  const currentUser = settings.profile
 
   const pageInfo = PAGE_TITLES[location.pathname] ?? { title: 'RIPPLE', breadcrumb: ['RIPPLE'] }
   const dropdownRef = useRef<HTMLDivElement>(null)
@@ -143,14 +146,14 @@ export const TopNav: React.FC = () => {
           >
             {/* Avatar */}
             <div className="w-8 h-8 rounded-full rp-brand-gradient flex items-center justify-center text-white text-[12px] font-bold shrink-0">
-              {demoCurrentUser.initials}
+              {currentUser.initials}
             </div>
             <div className="hidden md:block text-left">
               <p className="text-[13px] font-semibold text-ws-800 leading-tight truncate max-w-[120px]">
-                {demoCurrentUser.name}
+                {currentUser.name}
               </p>
               <p className="text-[11px] text-ws-400 leading-tight truncate max-w-[120px]">
-                {demoCurrentUser.role}
+                {currentUser.jobTitle || currentUser.role}
               </p>
             </div>
             <ChevronDown
@@ -168,8 +171,8 @@ export const TopNav: React.FC = () => {
             >
               {/* User info header */}
               <div className="px-4 py-3 border-b border-ws-100">
-                <p className="text-[13px] font-semibold text-ws-800">{demoCurrentUser.name}</p>
-                <p className="text-[12px] text-ws-400 mt-0.5">{demoCurrentUser.email}</p>
+                <p className="text-[13px] font-semibold text-ws-800">{currentUser.name}</p>
+                <p className="text-[12px] text-ws-400 mt-0.5">{currentUser.email}</p>
               </div>
 
               {/* Menu items */}

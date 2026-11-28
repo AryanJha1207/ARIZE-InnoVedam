@@ -17,7 +17,8 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useLayout } from '@/context/layout'
-import { demoCurrentUser, demoUnreadCount } from '@/data/demo'
+import { useRippleSettings } from '@/context/settings'
+import { demoUnreadCount } from '@/data/demo'
 import { cn } from '@/lib/cn'
 
 interface NavItem {
@@ -49,6 +50,8 @@ const GROUP_LABELS: Record<string, string> = {
 
 export const Sidebar: React.FC = () => {
   const { sidebarCollapsed, toggleSidebar, mobileNavOpen, setMobileNavOpen } = useLayout()
+  const { settings } = useRippleSettings()
+  const currentUser = settings.profile
 
   return (
     <>
@@ -135,16 +138,16 @@ export const Sidebar: React.FC = () => {
               'hover:bg-navy-800/60 transition-colors duration-150 group',
               sidebarCollapsed && 'justify-center',
             )}
-            title={sidebarCollapsed ? demoCurrentUser.name : undefined}
+            title={sidebarCollapsed ? currentUser.name : undefined}
           >
-            <Avatar initials={demoCurrentUser.initials} size="sm" />
+            <Avatar initials={currentUser.initials} size="sm" />
             {!sidebarCollapsed && (
               <div className="flex-1 min-w-0">
                 <p className="text-white text-[13px] font-semibold truncate leading-tight">
-                  {demoCurrentUser.name}
+                  {currentUser.name}
                 </p>
                 <p className="text-navy-400 text-[11px] truncate leading-tight mt-0.5">
-                  {demoCurrentUser.role}
+                  {currentUser.jobTitle || currentUser.role}
                 </p>
               </div>
             )}

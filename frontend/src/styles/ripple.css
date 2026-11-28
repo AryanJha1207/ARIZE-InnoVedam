@@ -204,3 +204,37 @@
 .rp-slide-in-left  { animation: rp-slide-in-left  220ms cubic-bezier(0.4, 0, 0.2, 1) forwards; }
 .rp-fade-in        { animation: rp-fade-in         180ms cubic-bezier(0.4, 0, 0.2, 1) forwards; }
 .rp-toast-in       { animation: rp-toast-in        220ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+
+/* ── Dark Theme Overrides ── */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-ws-50:  #0b1120;
+  --color-ws-100: #162032;
+  --color-ws-200: #1e293b;
+  --color-ws-300: #334155;
+  --color-ws-400: #64748b;
+  --color-ws-500: #94a3b8;
+  --color-ws-600: #cbd5e1;
+  --color-ws-700: #e2e8f0;
+  --color-ws-800: #f1f5f9;
+  --color-ws-900: #f8fafc;
+}
+
+:root[data-theme="dark"] .ripple-shell .bg-white {
+  background-color: #111827;
+}
+:root[data-theme="dark"] .ripple-shell .bg-white\/95 {
+  background-color: rgba(17, 24, 39, 0.95);
+}
+:root[data-theme="dark"] .ripple-shell select,
+:root[data-theme="dark"] .ripple-shell input,
+:root[data-theme="dark"] .ripple-shell textarea {
+  background-color: #0f172a;
+  color: #f1f5f9;
+  border-color: #334155;
+}
+
+/* ── Compact Density Mode ── */
+:root[data-density="compact"] .ripple-shell main {
+  font-size: 0.9375rem;
+}
