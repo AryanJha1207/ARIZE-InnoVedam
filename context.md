@@ -19,6 +19,28 @@ The system analyzes the downstream impact of approved business decisions on work
 
 ### 📁 `backend/app/` (Application Source)
 
+#### Restricted-View Layer (`backend/app/services/visibility.py`) *(P4)*
+- **[`backend/app/services/visibility.py`](file:///backend/app/services/visibility.py)**
+  - *Handles:* **The ONLY module deciding redaction across the system.**
+  - *Functions:*
+    - `rank(clearance)`: Internal=0, Confidential=1.
+    - `can_view(viewer, visibility)`: `rank(viewer.clearance) >= rank(visibility)`.
+    - `restrict_summary(summary, viewer)`: If not cleared, sets `text="Confidential decision"`, `decision_type="Other"`, `decider_id="REDACTED"`, `root_work_id="REDACTED"`.
+    - `restrict_decision(decision, viewer)`: Redacts core Decision schema similarly.
+    - `restrict_detail(detail, viewer, org)`: Redacts details for uncleared viewers: strips non-owned impacts (path becomes `[work_id]`, via becomes `None`), hides other people's notifications, empties `excluded` and `review_items`, sets `recipients=[viewer.id]` if viewer owns items, sets restricted note.
+    - `visible_notifications(notifs, decision, viewer, org)`: Recipients see only own notifications. Decider and decider's manager see all notifications **only if cleared**.
+    - `restrict_audit_event(ev, decision_visibility, viewer)`: Sets `detail={"redacted": True}` if uncleared.
+    - `restrict_graph(graph, viewer)`: Replaces uncleared node deliverables with `[Restricted]`.
+
+#### Decisions Service (`backend/app/services/decisions.py`) *(P4)*
+- **[`backend/app/services/decisions.py`](file:///backend/app/services/decisions.py)**
+  - *Handles:* High-level decision lifecycle and viewing logic.
+  - *Functions:*
+    - `create_decision(conn, viewer, req: CreateDecisionRequest)`: Creates Draft decisions without running impact analysis. Calls interpreter (with fallback regex parser); merges structured overrides; validates root work item belongs to program; validates target decision if `reverses_id`; saves Draft in transaction with audit events; returns `DecisionDetail`.
+    - `list_decisions(conn, viewer, status, program_id)`: Fetches decisions from DB ordered by timestamp, maps to `DecisionSummary`, and pipes through `visibility.restrict_summary`.
+    - `get_decision_detail(decision_id, viewer_id)`: Frozen B3 signature. Opens connection, retrieves viewer, calls `get_decision_detail_conn`. Raises 404 if missing.
+    - `build_detail(conn, row, viewer)`: Reconstructs stored impacts, notifications, audit events, reverses links, and draft note, then pipes through `visibility.restrict_detail`.
+
 #### Database & Persistence (`backend/app/db.py`, `backend/app/repo.py`) *(P3)*
 - **[`backend/app/db.py`](file:///backend/app/db.py)**
   - *Handles:* SQLite setup with WAL mode, foreign keys, 30s busy timeout, and raw transaction management (`isolation_level=None`).
@@ -31,48 +53,36 @@ The system analyzes the downstream impact of approved business decisions on work
 #### Core & Ingest (`backend/app/core/`)
 - **[`backend/app/core/ingest.py`](file:///backend/app/core/ingest.py)**
   - *Handles:* Loading Excel workbook (`data/PS02_Ripple_Effect.xlsx`) via pandas/openpyxl, parsing 5 sheets into Pydantic models, building graph index (`prerequisite -> [dependents]`), referential integrity checks (`validate_org`).
-  - *Key functions:* `Org.load(path)`, `validate_org(org)`.
-- **[`backend/app/core/__init__.py`](file:///backend/app/core/__init__.py)**
-  - Re-exports `Org`.
+- **[`backend/app/core/__init__.py`](file:///backend/app/core/__init__.py)**: Re-exports `Org`.
 
 #### Engine & Logic (`backend/app/`)
 - **[`backend/app/schemas.py`](file:///backend/app/schemas.py)**
   - *Handles:* Frozen Pydantic v2 data models with `extra="forbid"`.
-  - *Models:* `Employee`, `WorkItem`, `Dependency`, `Decision`, `Rule`, `ImpactItem`, `Notification`, `AuditEvent`, `DecisionDetail`, `DecisionSummary`, `Issue`, `ImportReport`, `OrgSummary`, `DashboardCounts`, `GraphNode`, `GraphEdge`, `ProgramGraph`, `InterpretResult`, `ExplainResponse`, `BenchmarkResult`, `ErrorDetail`, `ErrorResponse`.
-- **[`backend/app/engine.py`](file:///backend/app/engine.py)**
-  - *Handles:* Deterministic rule engine (`RippleEngine`). Implements BFS reachability (R2), recipient filtering (R3), clearance comparison (R4), reversal reconciliation (R5), and audit logging.
-  - *Key class:* `RippleEngine(org)` with `.run_all()`, `.process_decision(decision_id)`.
-- **[`backend/app/split.py`](file:///backend/app/split.py)**
-  - *Handles:* Leakage-safe 80/20 train/holdout split (48 dev / 12 holdout) keeping reversal chains together.
+  - *Models:* `Employee`, `WorkItem`, `Dependency`, `Decision`, `Rule`, `ImpactItem`, `Notification`, `AuditEvent`, `DecisionDetail`, `DecisionSummary`, `CreateDecisionRequest`, `Issue`, `ImportReport`, `OrgSummary`, `DashboardCounts`, `GraphNode`, `GraphEdge`, `ProgramGraph`, `InterpretResult`, `ExplainResponse`, `BenchmarkResult`, `ErrorDetail`, `ErrorResponse`.
+- **[`backend/app/engine.py`](file:///backend/app/engine.py)**: Deterministic rule engine (`RippleEngine`). Implements BFS reachability (R2), recipient filtering (R3), clearance comparison (R4), reversal reconciliation (R5), and audit logging.
+- **[`backend/app/split.py`](file:///backend/app/split.py)**: 80/20 train/holdout split (48 dev / 12 holdout).
 
 #### Services Layer (`backend/app/services/`)
-- **[`backend/app/services/importer.py`](file:///backend/app/services/importer.py)** *(P3)*
-  - *Handles:* Workbook import logic. Validates workbook before touching DB (`validate_org`); raises 422 `import_blocked` on validation error. Wipes derived state and loads org + 60 decisions (`processed=0`, `imported_status=status`) atomically in one transaction. Invalidates Org cache.
-- **[`backend/app/services/orgcache.py`](file:///backend/app/services/orgcache.py)** *(Updated P3)*
-  - *Handles:* Cached `Org` instances built from DB rows (Option (a)). Cache key `(db_path, import_counter)` invalidated on import or reset via `invalidate()`. Contains fallback `workbook_employees()` for mock mode.
-- **[`backend/app/services/mock.py`](file:///backend/app/services/mock.py)** *(P2)*
-  - *Handles:* Mock API router serving all endpoints in `contracts/API_CONTRACT.md` from `contracts/fixtures/*.json`. Supports test error triggers (`__mock_invalid__` -> 409, `__mock_forbidden__` -> 403).
-- **[`backend/app/services/auth.py`](file:///backend/app/services/auth.py)**
-  - *Handles:* Swappable employee directory (`set_directory(fn)`). Provides FastAPI dependency `require_user(X-User)` verifying known employees and raising 401 `ApiError`. Connected to DB by `main.py`.
-- **[`backend/app/services/errors.py`](file:///backend/app/services/errors.py)**
-  - *Handles:* `ApiError` exception and standard JSON envelope `error_body(code, message, details)`.
-- **[`backend/app/services/decisions.py`](file:///backend/app/services/decisions.py)**
-  - *Handles:* High-level decision service. Currently contains `get_decision_detail(decision_id, viewer_id)` stub (raises `NotImplementedError`, filled in Prompt 4).
+- **[`backend/app/services/importer.py`](file:///backend/app/services/importer.py)**: Validates workbook (`validate_org`); raises 422 `import_blocked` on validation error. Wipes derived state and loads org + 60 decisions (`processed=0`, `imported_status=status`) atomically in one transaction. Invalidates Org cache.
+- **[`backend/app/services/orgcache.py`](file:///backend/app/services/orgcache.py)**: Cached `Org` instances built from DB rows (Option (a)). Cache key `(db_path, import_counter)` invalidated on import or reset via `invalidate()`. Contains fallback `workbook_employees()` for mock mode.
+- **[`backend/app/services/mock.py`](file:///backend/app/services/mock.py)**: Mock API router serving all endpoints in `contracts/API_CONTRACT.md` from `contracts/fixtures/*.json`.
+- **[`backend/app/services/auth.py`](file:///backend/app/services/auth.py)**: Swappable employee directory (`set_directory(fn)`). Provides FastAPI dependency `require_user(X-User)` verifying known employees and raising 401 `ApiError`. Connected to DB by `main.py`.
+- **[`backend/app/services/errors.py`](file:///backend/app/services/errors.py)**: `ApiError` exception and standard JSON envelope `error_body(code, message, details)`.
 
 #### API Routers (`backend/app/api/`)
 Auto-discovered by `app/main.py`. Any file exposing `router` is mounted with `X-User` auth; `public_router` is mounted without auth.
+- **[`backend/app/api/decisions.py`](file:///backend/app/api/decisions.py)** *(P4)*:
+  - `POST /api/decisions` (201, accepts `CreateDecisionRequest`, creates Draft)
+  - `GET /api/decisions` (lists decisions with status/program filtering, visibility redacted)
+  - `GET /api/decisions/{id}` (returns visibility redacted `DecisionDetail`)
 - **[`backend/app/api/admin.py`](file:///backend/app/api/admin.py)**: `POST /api/import` accepts optional file upload to reseed DB.
 - **[`backend/app/api/org.py`](file:///backend/app/api/org.py)**: `GET /api/health` (public), `GET /api/employees` (public, reads DB via `repo.list_employees` with workbook fallback).
-- **[`backend/app/api/decisions.py`](file:///backend/app/api/decisions.py)**: Placeholder router for decision CRUD/approval/reversal (Prompt 4).
-- **[`backend/app/api/notifications.py`](file:///backend/app/api/notifications.py)**: Placeholder router for recipient notification feed & transitions (Prompt 4).
-- **[`backend/app/api/audit.py`](file:///backend/app/api/audit.py)**: Placeholder router for audit logs (Prompt 4).
+- **[`backend/app/api/notifications.py`](file:///backend/app/api/notifications.py)**: Placeholder router for recipient notification feed & transitions (Prompt 5).
+- **[`backend/app/api/audit.py`](file:///backend/app/api/audit.py)**: Placeholder router for audit logs (Prompt 5).
 - *Note on `api/ai.py`:* Owned by B3 (LLM interpreter). Do NOT touch or overwrite.
 
 #### Main Application (`backend/app/main.py`)
-- **[`backend/app/main.py`](file:///backend/app/main.py)**
-  - *Handles:* FastAPI factory `create_app()`, CORS for `http://localhost:5173`, exception handlers, and auto-discovery.
-  - *DB Auto-Seeding:* On non-mock startup, calls `ensure_seeded()` (creates schema and imports default workbook if employees table is empty).
-  - *Mock branch:* When `MOCK_API == "1"`, bypasses real routers and mounts `mock_public_router` + `mock_router` without touching SQLite.
+- **[`backend/app/main.py`](file:///backend/app/main.py)**: FastAPI factory `create_app()`, CORS for `http://localhost:5173`, exception handlers, and auto-discovery. Auto-initializes and seeds SQLite on startup if empty.
 
 ---
 
@@ -83,8 +93,10 @@ Auto-discovered by `app/main.py`. Any file exposing `router` is mounted with `X-
 ---
 
 ### 📁 `backend/tests/` (Test Suite)
-- **[`backend/tests/conftest.py`](file:///backend/tests/conftest.py)** *(P3)*: Session-scoped template DB fixture + function-scoped isolated DB fixture (`db_env`), providing fast and clean database tests.
-- **[`backend/tests/test_api_db.py`](file:///backend/tests/test_api_db.py)** *(P3)*: 9 tests for SQLite schema, append-only audit trigger, notification idempotency, atomic workbook import, corrupt workbook 422 rejection, and DB-backed auth.
+- **[`backend/tests/test_api_visibility.py`](file:///backend/tests/test_api_visibility.py)** *(P4)*: Unit tests for pure redaction functions, internal vs confidential viewers, and notification scoping.
+- **[`backend/tests/test_api_decisions.py`](file:///backend/tests/test_api_decisions.py)** *(P4)*: Integration tests for decision listing, filtering, 401/404, draft creation (status 201), clarification flow (422), reversal target visibility, leak prevention (`test_no_leak_internal_viewer`), and `get_decision_detail` signature verification.
+- **[`backend/tests/conftest.py`](file:///backend/tests/conftest.py)**: Session template and function-scoped isolated DBs for testing.
+- **[`backend/tests/test_api_db.py`](file:///backend/tests/test_api_db.py)**: 9 tests for SQLite schema, append-only audit trigger, notification idempotency, atomic workbook import, corrupt workbook 422 rejection, and DB-backed auth.
 - **[`backend/tests/test_api_contract.py`](file:///backend/tests/test_api_contract.py)**: 26 contract & fixture validation tests.
 - **[`backend/tests/test_engine.py`](file:///backend/tests/test_engine.py)**: 13 unit tests covering R1–R5, idempotency, cycle safety, dangling references, and baseline metrics.
 - **[`backend/tests/test_api_skeleton.py`](file:///backend/tests/test_api_skeleton.py)**: 7 integration tests for health, employee listing, X-User auth enforcement, error envelope formats, CORS preflight, and router discovery.
@@ -95,7 +107,7 @@ Auto-discovered by `app/main.py`. Any file exposing `router` is mounted with `X-
 ## 3. Standard Developer & AI Workflow Commands
 
 ```bash
-# 1. Run all 55 tests
+# 1. Run all 65 tests
 make test
 # (or: cd backend && python -m pytest -q)
 
@@ -108,6 +120,9 @@ cd backend && uvicorn app.main:app --port 8000
 
 # 4. Import / reseed workbook via API
 curl -X POST -H "X-User: E001" http://localhost:8000/api/import
+
+# 5. List decisions as internal viewer E012 (shows redacted confidential decisions)
+curl -H "X-User: E012" http://localhost:8000/api/decisions
 ```
 
 ## 4. Role Boundaries & Editing Rules

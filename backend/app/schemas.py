@@ -106,9 +106,20 @@ class DecisionDetail(BaseModel):
     visibility: str
     reverses_id: str | None = None
     decision_text: str
+    text: str | None = None
     impacts: list[ImpactItem] = []
     notifications: list[Notification] = []
     audit_events: list[AuditEvent] = []
+    note: str | None = None
+    recipients: list[str] = []
+    reverses: str | None = None
+    reversed_by: str | None = None
+    excluded: list[dict[str, Any]] = []
+    review_items: list[dict[str, Any]] = []
+
+    def model_post_init(self, __context: Any) -> None:
+        if self.text is None:
+            self.text = self.decision_text
 
 
 class DecisionSummary(BaseModel):
@@ -122,6 +133,20 @@ class DecisionSummary(BaseModel):
     visibility: str
     reverses_id: str | None = None
     decision_text: str
+    text: str | None = None
+
+    def model_post_init(self, __context: Any) -> None:
+        if self.text is None:
+            self.text = self.decision_text
+
+
+class CreateDecisionRequest(BaseModel):
+    text: str
+    visibility: Literal["Internal", "Confidential"] | None = None
+    program_id: str | None = None
+    root_work_id: str | None = None
+    decision_type: str | None = None
+    reverses_id: str | None = None
 
 
 class Issue(BaseModel):

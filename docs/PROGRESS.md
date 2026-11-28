@@ -29,7 +29,12 @@
   - `backend/app/main.py`: auto-seeds database on startup if empty; wires `X-User` directory to DB
   - `backend/tests/conftest.py`: session template and function-scoped isolated DBs for testing
   - 55 tests green (13 engine + 7 skeleton + 26 contract + 9 DB/repo tests)
-- [ ] **P4 — Decision detail, impact endpoints**
+- [x] **P4 — Restricted-view layer (`visibility.py`) + create/list/detail decisions**
+  - `backend/app/services/visibility.py`: ONLY place deciding redaction. `rank`, `can_view`, `restrict_summary`, `restrict_decision`, `restrict_detail`, `visible_notifications`, `restrict_audit_event`, `restrict_graph`.
+  - `backend/app/services/decisions.py`: `create_decision` (201 Draft with clarification check & structured overrides), `list_decisions` (ordered & filtered), `get_decision_detail` (frozen B3 signature), `build_detail`.
+  - `backend/app/api/decisions.py`: `POST /api/decisions` (201), `GET /api/decisions`, `GET /api/decisions/{id}`.
+  - Leak tests: verified that zero confidential strings/secrets leak to Internal clearance viewers (`test_no_leak_internal_viewer`).
+  - 65 tests green (13 engine + 7 skeleton + 26 contract + 9 DB + 10 visibility & decisions tests)
 - [ ] **P5 — Interpretation layer**
 - [ ] **P6 — Benchmark runner**
 - [ ] **P7 — Frontend: Decision Analysis**
@@ -54,3 +59,8 @@ P3 done: SQLite schema, repository layer, `POST /api/import`, DB-backed auth.
 Built: `db.py`, `repo.py`, `services/importer.py`, `tests/test_api_db.py`, `tests/conftest.py`.
 Org build choice: Option (a) — directly reconstructed from DB rows in `orgcache.get_org`.
 55 tests pass. Verified 54 Approved / 6 Draft decisions, audit count 0, append-only triggers, idempotency UNIQUE constraints.
+
+### P4 — 2026-11-28
+P4 done: Restricted-view layer (`visibility.py`) and decisions endpoints (`create_decision`, `list_decisions`, `get_decision_detail`).
+Built: `services/visibility.py`, updated `services/decisions.py` and `api/decisions.py`, `tests/test_api_visibility.py`, `tests/test_api_decisions.py`.
+65 tests pass. Confidentiality guarantees verified across summary, detail, audit events, and notifications.
