@@ -18,7 +18,7 @@ from app.schemas import (
     InterpretResult,
     Notification,
 )
-from app.services import orgcache, visibility
+from app.services import orgcache, review as review_svc, visibility
 from app.services.errors import ApiError
 
 
@@ -110,6 +110,9 @@ def build_detail(conn: sqlite3.Connection, row: dict[str, Any], viewer: Employee
     if row.get("status") == "Draft" and row.get("processed", 0) == 0:
         note = "Draft: no impact analysis or notifications were created."
 
+    # 8. Review items (visible to decider/manager only)
+    review_items = review_svc.build_review_items(conn, decision_id, viewer, org, row)
+
     detail = DecisionDetail(
         decision_id=decision_id,
         timestamp=row["timestamp"],
@@ -129,7 +132,7 @@ def build_detail(conn: sqlite3.Connection, row: dict[str, Any], viewer: Employee
         reverses=reverses,
         reversed_by=reversed_by,
         excluded=[],
-        review_items=[],
+        review_items=review_items,
     )
 
     return visibility.restrict_detail(detail, viewer, org)

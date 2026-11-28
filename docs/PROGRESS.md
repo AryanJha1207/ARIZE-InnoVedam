@@ -64,7 +64,7 @@
   - `backend/tests/test_api_hardening.py`: draft zero notifications, idempotency of approve/process/reverse, 8-thread concurrent double-approve and transitions, HTTP error codes and envelopes (401, 403, 404, 409 conflict & invalid_transition, 422), shape parity with contract models, audit immutability triggers, jury-style sequential flow over dev split decisions.
   - Bug fixes: mapped `status="Approved"` for `Reversed` decisions in `orgcache.get_org()` to satisfy `Decision` schema validation; normalized Pydantic attribute access in test helpers.
   - 110 tests green across entire test suite.
-- [ ] **P9 — Frontend: Action Centre + Dashboard + Audit**
+- [x] **P9 — Review queue, B3 seams, smoke script, revision stub**
 - [ ] **P10 — Demo hardening**
 
 ## Log
@@ -109,3 +109,12 @@ Built: `services/admin.py`, `services/graph.py`, updated `api/admin.py`, `api/or
 P8 done: Golden tests, leak sweep, jury-style flow, concurrency, shape parity.
 Built: `tests/helpers_api.py`, `tests/test_api_golden.py`, `tests/test_api_leaks.py`, `tests/test_api_hardening.py`, fixed `services/orgcache.py` decision status mapping for reversed decisions.
 110 tests pass (0 failures). Replay parity with reference engine verified across all headline figures and per-decision scopes. Exhaustive leak sweep verified against 21 Internal employees × 29 Confidential decisions. Concurrency and shape parity validated.
+
+### P9 — 2026-11-28
+P9 done: Review queue, B3 seams verification, smoke script, revision stub (501).
+Built: `services/review.py` (open/resolve/list/build_review_items), `services/revision.py` (501 stub — `plan_revision` missing from core/), `scripts/smoke.sh` (end-to-end curl smoke test), `docs/CONTRACT_PROPOSAL_revises_id.md` (option analysis and proposed schema changes for `revises_id`), `tests/test_api_review.py`.
+Modified: `services/decisions.py` (build_detail now populates `review_items` from review queue for decider/manager viewers), `api/decisions.py` (added `POST /{id}/revise` route), `Makefile` (added `smoke` target).
+B3 seams: `api/ai.py` NOT YET LANDED — no `/explain` or `/interpret` endpoints to verify. `get_decision_detail(decision_id, viewer_id)` frozen signature works correctly. When B3 lands, auto-discovery will mount the router.
+LLM gate: `messaging.finalize_message` already imports `app.llm.polish` lazily only when `LLM_ENABLED=1`; verified with sentinel monkeypatch test.
+Revision Part C: SKIPPED — `plan_revision` function not found in `core/`. Route returns 501. Contract proposal written to `docs/CONTRACT_PROPOSAL_revises_id.md` for B1/F1 review.
+116 tests (114 passed, 2 skipped, 0 failures).

@@ -46,6 +46,17 @@ The system analyzes the downstream impact of approved business decisions on work
     - `transition(conn, notification_id, viewer, to_status, note)`: Only recipient can transition (403 otherwise); returns 409 conflict with allowed list if invalid; opens review item if `Blocked`, resolves review item if `Blocked -> InProgress`.
     - `resolve(conn, notification_id, viewer, action, note)`: Decider or manager only; resolves `ReviewRequired` notifications (`withdraw` -> `Withdrawn`, `compensated` -> `Completed`).
     - `list_notifications(conn, viewer, mine, decision_id, status)`: `mine=True` returns viewer's own notifications; `mine=False` passes through `visibility.visible_notifications`.
+- **[`backend/app/services/review.py`](file:///backend/app/services/review.py)** *(P9)*
+  - *Handles:* Review queue service: open, resolve, list, and build detail review items.
+  - *Functions:*
+    - `open_review(conn, decision_id, notification_id, reason)`: Creates a new review_queue row with auto-generated `R%04d` id.
+    - `resolve_review(conn, review_id)`: Marks a single review item as Resolved.
+    - `list_reviews(conn, decision_id, state)`: Lists review_queue rows filtered by decision_id and/or state.
+    - `build_review_items(conn, decision_id, viewer, org, decision_row)`: Returns review items list for `DecisionDetail`; visible only to decider/manager with clearance; everyone else sees `[]`.
+- **[`backend/app/services/revision.py`](file:///backend/app/services/revision.py)** *(P9)*
+  - *Handles:* Revision endpoint stub — returns 501 until B1 provides `plan_revision`.
+  - *Functions:*
+    - `revise_decision(conn, decision_id, viewer, req)`: Raises `ApiError(501)` with note about missing `plan_revision`.
 
 #### Restricted-View Layer (`backend/app/services/visibility.py`) *(P4)*
 - **[`backend/app/services/visibility.py`](file:///backend/app/services/visibility.py)**
@@ -120,7 +131,8 @@ Auto-discovered by `app/main.py`. Any file exposing `router` is mounted with `X-
   - `POST /api/decisions/{id}/approve` (approves draft and triggers pipeline)
   - `POST /api/decisions/{id}/process` (processes approved workbook decision)
   - `POST /api/decisions/{id}/reverse` (creates Approved Reverse decision and applies reversal; idempotent)
-  - `GET /api/decisions/{id}` (returns visibility redacted `DecisionDetail`)
+  - `POST /api/decisions/{id}/revise` (501 stub — revision endpoint awaiting B1's `plan_revision`)
+  - `GET /api/decisions/{id}` (returns visibility redacted `DecisionDetail` with populated `review_items`)
 - **[`backend/app/api/admin.py`](file:///backend/app/api/admin.py)** *(P3, P7)*:
   - `POST /api/import` (reseed DB from Excel)
   - `POST /api/replay` (replays workbook decisions by split: all, dev, holdout)
@@ -138,7 +150,10 @@ Auto-discovered by `app/main.py`. Any file exposing `router` is mounted with `X-
   - `POST /api/notifications/{id}/resolve` (resolves `ReviewRequired` notifications)
 - **[`backend/app/api/audit.py`](file:///backend/app/api/audit.py)** *(P6)*:
   - `GET /api/audit` (returns audit events ascending by seq; details redacted if viewer lacks clearance)
-- *Note on `api/ai.py`:* Owned by B3 (LLM interpreter). Do NOT touch or overwrite.
+- *Note on `api/ai.py`:* Owned by B3 (LLM interpreter). Do NOT touch or overwrite. Not yet landed as of P9.
+
+#### Scripts & Automation
+- **[`scripts/smoke.sh`](file:///scripts/smoke.sh)** *(P9)*: End-to-end HTTP smoke test exercising health, employees, import, replay, org/summary, dashboard, decisions, detail, create, preview, approve, notifications, transition, audit, graph, and error cases (401/404). Runnable via `make smoke` against a live server.
 
 #### Main Application (`backend/app/main.py`)
 - **[`backend/app/main.py`](file:///backend/app/main.py)**: FastAPI factory `create_app()`, CORS for `http://localhost:5173`, exception handlers, and auto-discovery. Auto-initializes and seeds SQLite on startup if empty.
@@ -166,6 +181,7 @@ Auto-discovered by `app/main.py`. Any file exposing `router` is mounted with `X-
 - **[`backend/tests/test_api_db.py`](file:///backend/tests/test_api_db.py)**: 9 tests for SQLite schema, append-only audit trigger, notification idempotency, atomic workbook import, corrupt workbook 422 rejection, and DB-backed auth.
 - **[`backend/tests/test_api_contract.py`](file:///backend/tests/test_api_contract.py)**: 26 contract & fixture validation tests.
 - **[`backend/tests/test_engine.py`](file:///backend/tests/test_engine.py)**: 13 unit tests covering R1–R5, idempotency, cycle safety, dangling references, and baseline metrics.
+- **[`backend/tests/test_api_review.py`](file:///backend/tests/test_api_review.py)** *(P9)*: 6 tests for review queue visibility (decider-only, hidden from Internal viewers on Confidential decisions), blocked lifecycle (create on block, resolve on unblock), LLM disabled gate, revision 501 stub, review_items in DecisionDetail, and review_items redaction.
 - **[`backend/tests/test_api_skeleton.py`](file:///backend/tests/test_api_skeleton.py)**: 7 integration tests for health, employee listing, X-User auth enforcement, error envelope formats, CORS preflight, and router discovery.
 - **[`backend/pytest.ini`](file:///backend/pytest.ini)**: Pytest root config.
 
@@ -174,9 +190,13 @@ Auto-discovered by `app/main.py`. Any file exposing `router` is mounted with `X-
 ## 3. Standard Developer & AI Workflow Commands
 
 ```bash
-# 1. Run all 110 tests
+# 1. Run all 116 tests (114 pass, 2 skipped)
 make test
 # (or: cd backend && python -m pytest -q)
+
+# 1b. Smoke test (requires live server on port 8000)
+make smoke
+# (or: BASE=http://localhost:8000 bash scripts/smoke.sh)
 
 # 2. Run API in Mock Mode (frontend dev)
 make mock
@@ -193,6 +213,6 @@ curl -X POST -H "X-User: E030" http://localhost:8000/api/decisions/D001/approve
 ```
 
 ## 4. Role Boundaries & Editing Rules
-- **B2 (Integrator) edits:** `services/**`, `main.py`, `api/{org,decisions,notifications,audit,admin}.py`, `tests/test_api_*.py`, `docs/**`, `db.py`, `repo.py`, `contracts/**`, `tools/make_fixtures.py`.
+- **B2 (Integrator) edits:** `services/**`, `main.py`, `api/{org,decisions,notifications,audit,admin}.py`, `tests/test_api_*.py`, `docs/**`, `db.py`, `repo.py`, `contracts/**`, `tools/make_fixtures.py`, `scripts/**`.
 - **Untouchable by B2:** `core/**`, `llm/**`, `interpret/**`, `api/ai.py` (B3), `frontend/**` (unless on frontend prompt), `data/PS02_Ripple_Effect.xlsx`.
 - **Always keep sync:** After editing, ensure all existing tests pass and append progress to `docs/PROGRESS.md` and `context.md`.

@@ -6,3 +6,6 @@ mock:
 
 test:
 	cd backend && $(PYTHON) -m pytest -q
+
+smoke: scripts/smoke.sh
+	bash scripts/smoke.sh

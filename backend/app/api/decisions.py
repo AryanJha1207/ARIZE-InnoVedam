@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from app.db import get_db
 from app.schemas import CreateDecisionRequest, DecisionDetail, DecisionSummary, Employee
-from app.services import decisions, lifecycle
+from app.services import decisions, lifecycle, revision
 from app.services.auth import require_user
 
 router = APIRouter(prefix="/api/decisions")
@@ -17,6 +17,12 @@ router = APIRouter(prefix="/api/decisions")
 
 class ReverseBody(BaseModel):
     text: Optional[str] = None
+
+
+class ReviseBody(BaseModel):
+    text: Optional[str] = None
+    root_work_id: Optional[str] = None
+    program_id: Optional[str] = None
 
 
 @router.post("", status_code=201, response_model=DecisionDetail)
@@ -75,6 +81,16 @@ def reverse_decision(
 ):
     text = body.text if body else None
     return lifecycle.reverse_decision(db, decision_id, viewer, text=text)
+
+
+@router.post("/{decision_id}/revise", response_model=DecisionDetail)
+def revise_decision(
+    decision_id: str,
+    body: Optional[ReviseBody] = Body(default=None),
+    db: sqlite3.Connection = Depends(get_db),
+    viewer: Employee = Depends(require_user),
+):
+    return revision.revise_decision(db, decision_id, viewer, body)
 
 
 @router.get("/{decision_id}", response_model=DecisionDetail)
