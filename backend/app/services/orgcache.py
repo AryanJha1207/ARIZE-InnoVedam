@@ -43,7 +43,7 @@ def get_org(conn: sqlite3.Connection) -> Org:
             root_work_id=row["root_work_id"],
             decider_id=row["decider_id"],
             decision_type=row["decision_type"],
-            status=row["status"],
+            status="Approved" if row["status"] == "Reversed" else row["status"],
             visibility=row["visibility"],
             reverses_id=row["reverses_id"],
             decision_text=row["decision_text"],

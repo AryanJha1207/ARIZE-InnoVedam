@@ -152,6 +152,13 @@ Auto-discovered by `app/main.py`. Any file exposing `router` is mounted with `X-
 ---
 
 ### 📁 `backend/tests/` (Test Suite)
+- **[`backend/tests/helpers_api.py`](file:///backend/tests/helpers_api.py)** *(P8)*: Reference engine execution helper (`engine_baseline()`) providing expected golden numbers and per-decision maps.
+- **[`backend/tests/test_api_golden.py`](file:///backend/tests/test_api_golden.py)** *(P8)*: 4 tests verifying headline golden numbers (54 approved / 6 draft, 202 actions, 28 redacted actions, 19 corrections [5 redacted], 33 total redacted, 360 audit events), per-decision parity across 54 decisions, reversal parity, and P008 story structural parity.
+- **[`backend/tests/test_api_leaks.py`](file:///backend/tests/test_api_leaks.py)** *(P8)*: Exhaustive restricted-view sweep across 21 Internal employees × 29 Confidential decisions against `/api/decisions`, `/api/decisions/{id}`, `/api/programs/{p}/graph`, `/api/audit`, and `/api/notifications`.
+- **[`backend/tests/test_api_hardening.py`](file:///backend/tests/test_api_hardening.py)** *(P8)*: 7 tests for concurrency (8 threads), idempotency of lifecycle endpoints, standard error envelopes, shape parity with contract models, audit immutability triggers, and jury-style sequential dev-split flow.
+- **[`backend/tests/test_api_admin.py`](file:///backend/tests/test_api_admin.py)** *(P7)*: 10 tests for replay (all/dev/holdout), reset restoration, dashboard fixture parity, org summary fixture parity, program graph DAG, and benchmark route 501 fallback.
+- **[`backend/tests/test_api_reversal.py`](file:///backend/tests/test_api_reversal.py)** *(P6)*: 5 tests for R5 reversals, stored scope parity, visibility redaction, `/reverse` UI endpoint flow, and replay idempotency.
+- **[`backend/tests/test_api_actions.py`](file:///backend/tests/test_api_actions.py)** *(P6)*: 6 tests for action transitions, allowed state machine, non-recipient 403, blocked review items, review resolution, and audit redaction.
 - **[`backend/tests/test_api_lifecycle.py`](file:///backend/tests/test_api_lifecycle.py)** *(P5)*: 11 tests verifying end-to-end draft approval, authorization (403 for non-decider/non-manager), double-approval idempotency, concurrency safety, closed item pass-through, preview isolation, message polish token guards, and parity with reference engine.
 - **[`backend/tests/test_api_visibility.py`](file:///backend/tests/test_api_visibility.py)**: Unit tests for pure redaction functions, internal vs confidential viewers, and notification scoping.
 - **[`backend/tests/test_api_decisions.py`](file:///backend/tests/test_api_decisions.py)**: Integration tests for decision listing, filtering, 401/404, draft creation, clarification flow, reversal target visibility, leak prevention, and `get_decision_detail` signature verification.
@@ -167,7 +174,7 @@ Auto-discovered by `app/main.py`. Any file exposing `router` is mounted with `X-
 ## 3. Standard Developer & AI Workflow Commands
 
 ```bash
-# 1. Run all 76 tests
+# 1. Run all 110 tests
 make test
 # (or: cd backend && python -m pytest -q)
 

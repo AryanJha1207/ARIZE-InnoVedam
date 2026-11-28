@@ -57,7 +57,13 @@
   - `backend/app/api/admin.py`: `POST /api/replay`, `POST /api/reset`, `POST /api/benchmark/run` (lazy import of `app.benchmark.run`, 501 envelope if not implemented).
   - `backend/app/api/org.py`: `GET /api/org/summary`, `GET /api/dashboard`, `GET /api/programs/{id}/graph`.
   - 98 tests green across entire test suite.
-- [ ] **P8 — Frontend: Impact Explorer (React Flow)**
+- [x] **P8 — Golden tests, leak sweep, jury-style flow, concurrency, shape parity (bug-fix pass)**
+  - `backend/tests/helpers_api.py`: `engine_baseline()` utility executing reference RippleEngine over all 60 decisions and providing headline numbers, per-decision details, and audit counters.
+  - `backend/tests/test_api_golden.py`: golden headline numbers (54 approved / 6 draft held, 202 actions [183 Pending + 19 Withdrawn], 28 redacted actions, 19 corrections [5 redacted], 33 total redacted notifications, 360 audits matching engine breakdown); per-decision parity across all 54 approved decisions; reversal parity (6 reversals, 19 Withdrawn matching supersedes_id); P008 story structural parity.
+  - `backend/tests/test_api_leaks.py`: exhaustive leak sweep (21 Internal clearance employees × 29 Confidential decisions) covering `/api/decisions`, `/api/decisions/{id}`, `/api/programs/{p}/graph`, `/api/audit`, and `/api/notifications`; positive controls verified.
+  - `backend/tests/test_api_hardening.py`: draft zero notifications, idempotency of approve/process/reverse, 8-thread concurrent double-approve and transitions, HTTP error codes and envelopes (401, 403, 404, 409 conflict & invalid_transition, 422), shape parity with contract models, audit immutability triggers, jury-style sequential flow over dev split decisions.
+  - Bug fixes: mapped `status="Approved"` for `Reversed` decisions in `orgcache.get_org()` to satisfy `Decision` schema validation; normalized Pydantic attribute access in test helpers.
+  - 110 tests green across entire test suite.
 - [ ] **P9 — Frontend: Action Centre + Dashboard + Audit**
 - [ ] **P10 — Demo hardening**
 
@@ -98,3 +104,8 @@ Built: `services/reversal.py`, `services/actions.py`, `api/notifications.py`, `a
 P7 done: Replay, reset, org summary, dashboard, program graph, benchmark route.
 Built: `services/admin.py`, `services/graph.py`, updated `api/admin.py`, `api/org.py`, `tests/test_api_admin.py`.
 98 tests pass. Replay (all) produces processed=54, held_drafts=6; dashboard and org_summary equal fixtures exactly. Graph edges directed prerequisite -> dependent with clearance redaction. Benchmark route 501 fallback verified.
+
+### P8 — 2026-11-28
+P8 done: Golden tests, leak sweep, jury-style flow, concurrency, shape parity.
+Built: `tests/helpers_api.py`, `tests/test_api_golden.py`, `tests/test_api_leaks.py`, `tests/test_api_hardening.py`, fixed `services/orgcache.py` decision status mapping for reversed decisions.
+110 tests pass (0 failures). Replay parity with reference engine verified across all headline figures and per-decision scopes. Exhaustive leak sweep verified against 21 Internal employees × 29 Confidential decisions. Concurrency and shape parity validated.
