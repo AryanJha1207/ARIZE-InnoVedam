@@ -1,0 +1,12 @@
+{
+  "error": {
+    "code": "needs_clarification",
+    "message": "The instruction requires clarification to proceed",
+    "details": {
+      "missing": [
+        "program_id",
+        "root_work_id"
+      ]
+    }
+  }
+}
