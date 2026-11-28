@@ -7,6 +7,32 @@ One-line definition: *Ripple Intelligence turns approved business decisions into
 
 This README is the single source of truth for building the MVP. It is based on the **actual participant workbook** (`data/PS02_Ripple_Effect.xlsx`), which has now been inspected. Several assumptions in the earlier `context.md` turned out to be wrong or unnecessary; those are called out in §3.
 
+<!-- B2-RUN-GUIDE:START -->
+## Quick Start Run Guide
+
+**Prerequisites:** Python 3.11+, Node.js 18+
+
+```bash
+make setup               # install Python & frontend dependencies
+cp .env.example .env     # configure environment variables
+make dev                 # start backend (:8000) and frontend (:5173) concurrently
+```
+
+- **Run in Mock Mode:** `make mock` (serves fixtures offline; frontend with `VITE_USE_MOCKS=1`)
+- **Run Tests:** `make test` (backend pytest test suite) or `make smoke` (HTTP curl smoke test)
+- **Seed Demo Data:** `make import-replay` (loads workbook and replays decisions) or use the UI Admin screen
+- **Full Demo Runbook:** Follow [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md) for a 6-minute guided walkthrough
+
+### Environment Variables (`.env`)
+| Variable | Default | Purpose |
+|---|---|---|
+| `MOCK_API` | `0` | Set `1` to run mock API router against contract fixtures |
+| `LLM_ENABLED` | `0` | Set `1` to enable LLM message polishing (optional; demo works offline) |
+| `LLM_PROVIDER` | `""` | Optional LLM provider (`gemini`, `openai`, `anthropic`) |
+| `LLM_API_KEY` | `""` | API key for LLM provider (not required when `LLM_ENABLED=0`) |
+| `DB_PATH` | `ripple.db`| SQLite database file path |
+<!-- B2-RUN-GUIDE:END -->
+
 ---
 
 ## 0. What is already in this folder

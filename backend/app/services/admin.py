@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import sqlite3
 import sys
 from pathlib import Path
@@ -12,6 +13,8 @@ from app.db import reset_derived, tx
 from app.schemas import DashboardCounts, OrgSummary
 from app.services import orgcache, pipeline, reversal
 from app.services.errors import ApiError
+
+logger = logging.getLogger(__name__)
 
 SPLIT_PATH = Path(__file__).resolve().parents[3] / "data" / "split.json"
 
@@ -31,7 +34,7 @@ def split_ids(split: str) -> set[str] | None:
         data = json.loads(SPLIT_PATH.read_text())
 
     if split == "holdout":
-        print("WARNING: holdout replay — run once at the end", file=sys.stderr)
+        logger.warning("WARNING: holdout replay — run once at the end")
         return set(data.get("holdout", []))
     elif split == "dev":
         return set(data.get("dev", []))

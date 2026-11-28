@@ -155,6 +155,15 @@ Auto-discovered by `app/main.py`. Any file exposing `router` is mounted with `X-
 #### Scripts & Automation
 - **[`scripts/smoke.sh`](file:///scripts/smoke.sh)** *(P9)*: End-to-end HTTP smoke test exercising health, employees, import, replay, org/summary, dashboard, decisions, detail, create, preview, approve, notifications, transition, audit, graph, and error cases (401/404). Runnable via `make smoke` against a live server.
 
+#### Documentation & Governance (`docs/`, `.github/`) *(P10)*
+- **[`docs/ARCHITECTURE.md`](file:///docs/ARCHITECTURE.md)**: System topology, layer responsibilities (api → services → repo → db), trust boundary (confidentiality & LLM isolation), state machines, stored-scope R5 rule, and audit immutability.
+- **[`docs/ASSUMPTIONS.md`](file:///docs/ASSUMPTIONS.md)**: Resolution of all domain ambiguities (A1–A9) and design questions (Q1–Q6) cross-referenced with verifying automated test names.
+- **[`docs/DEMO_RUNBOOK.md`](file:///docs/DEMO_RUNBOOK.md)**: 6-minute end-to-end benchmark-aligned demonstration runbook with dynamic query-driven decision and employee selection.
+- **[`docs/FREEZE_CHECKLIST.md`](file:///docs/FREEZE_CHECKLIST.md)**: Pre-holdout freeze checklist covering branch sequence, test suite, leak sweep, configuration, and single-run holdout protocol.
+- **[`docs/CONTRACT_PROPOSAL_revises_id.md`](file:///docs/CONTRACT_PROPOSAL_revises_id.md)**: Contract evolution proposal for `revises_id`.
+- **[`docs/PROGRESS.md`](file:///docs/PROGRESS.md)**: Full implementation log (P1–P10 complete), known debt register, and open notes for teammates.
+- **[`.github/PULL_REQUEST_TEMPLATE.md`](file:///.github/PULL_REQUEST_TEMPLATE.md)**: Pull request template with contract change checklist and confidentiality security verification.
+
 #### Main Application (`backend/app/main.py`)
 - **[`backend/app/main.py`](file:///backend/app/main.py)**: FastAPI factory `create_app()`, CORS for `http://localhost:5173`, exception handlers, and auto-discovery. Auto-initializes and seeds SQLite on startup if empty.
 
@@ -190,26 +199,30 @@ Auto-discovered by `app/main.py`. Any file exposing `router` is mounted with `X-
 ## 3. Standard Developer & AI Workflow Commands
 
 ```bash
-# 1. Run all 116 tests (114 pass, 2 skipped)
+# 1. Setup dependencies
+make setup
+
+# 2. Run all tests (114 pass, 2 skipped)
 make test
 # (or: cd backend && python -m pytest -q)
 
-# 1b. Smoke test (requires live server on port 8000)
+# 3. HTTP smoke test (requires live server on port 8000)
 make smoke
 # (or: BASE=http://localhost:8000 bash scripts/smoke.sh)
 
-# 2. Run API in Mock Mode (frontend dev)
+# 4. Run API in Mock Mode (frontend dev against contract fixtures)
 make mock
 # (or: cd backend && MOCK_API=1 uvicorn app.main:app --port 8000)
 
-# 3. Run API with SQLite Database
-cd backend && uvicorn app.main:app --port 8000
+# 5. Run API with live SQLite Database
+make dev
+# (or: cd backend && uvicorn app.main:app --port 8000)
 
-# 4. Import / reseed workbook via API
-curl -X POST -H "X-User: E001" http://localhost:8000/api/import
+# 6. Import / reseed workbook & replay all decisions
+make import-replay
 
-# 5. Approve decision as decider
-curl -X POST -H "X-User: E030" http://localhost:8000/api/decisions/D001/approve
+# 7. Clean database files
+make clean
 ```
 
 ## 4. Role Boundaries & Editing Rules

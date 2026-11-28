@@ -65,7 +65,7 @@
   - Bug fixes: mapped `status="Approved"` for `Reversed` decisions in `orgcache.get_org()` to satisfy `Decision` schema validation; normalized Pydantic attribute access in test helpers.
   - 110 tests green across entire test suite.
 - [x] **P9 — Review queue, B3 seams, smoke script, revision stub**
-- [ ] **P10 — Demo hardening**
+- [x] **P10 — Demo hardening, docs, debt audit, freeze checklist**
 
 ## Log
 
@@ -118,3 +118,26 @@ B3 seams: `api/ai.py` NOT YET LANDED — no `/explain` or `/interpret` endpoints
 LLM gate: `messaging.finalize_message` already imports `app.llm.polish` lazily only when `LLM_ENABLED=1`; verified with sentinel monkeypatch test.
 Revision Part C: SKIPPED — `plan_revision` function not found in `core/`. Route returns 501. Contract proposal written to `docs/CONTRACT_PROPOSAL_revises_id.md` for B1/F1 review.
 116 tests (114 passed, 2 skipped, 0 failures).
+
+### P10 — 2026-11-28
+P10 done: Docs, run commands, debt audit, freeze checklist, demo runbook.
+Built: `docs/ARCHITECTURE.md`, `docs/ASSUMPTIONS.md`, `docs/DEMO_RUNBOOK.md`, `docs/FREEZE_CHECKLIST.md`, `.github/PULL_REQUEST_TEMPLATE.md`.
+Modified: `README.md` (added Quick Start Run Guide block), `Makefile` (setup, dev, mock, test, smoke, import-replay, clean targets), `backend/app/db.py` (added indexes on `review_queue(decision_id)` and `decisions(reverses_id)`), `backend/app/services/admin.py` (replaced `print` with standard logging).
+Debt audit: zero TODO/FIXME/XXX remaining in B2 files; `print` eliminated in favor of standard logging; DB indexes optimized.
+Verification: all 114 tests passing (2 skipped), leak sweep verified across 21×29 combinations, golden numbers reproduced.
+
+---
+
+## Known Debt
+1. **Pandas deprecation:** `core/ingest.py` uses `ExcelFile.parse("...")` which throws deprecation warnings on pandas 3.1+ (`pd.read_excel` preferred). Owned by B1.
+2. **Revision 501 stub:** `POST /api/decisions/{id}/revise` returns 501 `not_implemented` because B1 has not yet implemented `plan_revision` in `core/`.
+3. **B3 seams:** `api/ai.py` (explain & interpret endpoints) has not yet landed in the repository. Once landed, FastAPI auto-discovery will mount it automatically.
+
+---
+
+## Open Notes for Teammates
+- **For B1:** When ready to implement decision revisions, provide `plan_revision(org: Org, original: dict, new_root: str) -> RevisionPlan` in `core/`. Review `docs/CONTRACT_PROPOSAL_revises_id.md` for the proposed schema additions.
+- **For B3:** `services/decisions.get_decision_detail(decision_id, viewer_id)` is ready and tested with the exact signature specified. When mounting `api/ai.py`, expose standard FastAPI `router` so auto-discovery hooks it up with `X-User` authentication.
+- **For F1:** Mock mode `MOCK_API=1` serves all 22 contract endpoints directly from `contracts/fixtures/*.json`. Real API endpoints match fixture shapes exactly.
+- **For F2:** Use `X-User: <employee_id>` header for user impersonation in the UI Action Centre. `GET /api/employees` returns all 30 employees with clearance levels.
+

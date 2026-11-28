@@ -144,6 +144,8 @@ END;
 CREATE INDEX IF NOT EXISTS ix_notif_dec ON notifications(decision_id);
 CREATE INDEX IF NOT EXISTS ix_notif_rcpt ON notifications(recipient_id);
 CREATE INDEX IF NOT EXISTS ix_audit_dec ON audit_logs(decision_id);
+CREATE INDEX IF NOT EXISTS ix_review_dec ON review_queue(decision_id);
+CREATE INDEX IF NOT EXISTS ix_dec_reverses ON decisions(reverses_id);
 """
 
 

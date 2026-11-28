@@ -129,12 +129,28 @@ echo "--- Graph ---"
 req GET /api/programs/P008/graph "$ADMIN" "" 200
 
 # 16. Explain (if B3 landed)
-echo "--- Explain (may be 404/501) ---"
-req POST /api/decisions/B008/explain "$ADMIN" "" 200 || true
+echo "--- Explain (B3 seam: 200 or 404/501 if pending B3) ---"
+out=$(curl -s -w "\n%{http_code}" -X POST -H "X-User: $ADMIN" "$BASE/api/decisions/B008/explain")
+code=${out##*$'\n'}
+if [ "$code" = "200" ] || [ "$code" = "404" ] || [ "$code" = "501" ]; then
+  echo "ok   POST /api/decisions/B008/explain -> $code (optional B3)"
+  PASS=$((PASS+1))
+else
+  echo "FAIL POST /api/decisions/B008/explain -> $code"
+  FAIL=$((FAIL+1))
+fi
 
-# 17. Benchmark (may be 501)
-echo "--- Benchmark ---"
-req POST /api/benchmark/run "$ADMIN" '{"split":"dev"}' 200 || true
+# 17. Benchmark (B3 seam: 200 or 501 if pending B3)
+echo "--- Benchmark (B3 seam: 200 or 501) ---"
+out=$(curl -s -w "\n%{http_code}" -X POST -H "X-User: $ADMIN" -H "Content-Type: application/json" -d '{"split":"dev"}' "$BASE/api/benchmark/run")
+code=${out##*$'\n'}
+if [ "$code" = "200" ] || [ "$code" = "501" ]; then
+  echo "ok   POST /api/benchmark/run -> $code (optional B3)"
+  PASS=$((PASS+1))
+else
+  echo "FAIL POST /api/benchmark/run -> $code"
+  FAIL=$((FAIL+1))
+fi
 
 # 18. Error cases
 echo "--- Error Cases ---"
