@@ -35,8 +35,15 @@
   - `backend/app/api/decisions.py`: `POST /api/decisions` (201), `GET /api/decisions`, `GET /api/decisions/{id}`.
   - Leak tests: verified that zero confidential strings/secrets leak to Internal clearance viewers (`test_no_leak_internal_viewer`).
   - 65 tests green (13 engine + 7 skeleton + 26 contract + 9 DB + 10 visibility & decisions tests)
-- [ ] **P5 — Interpretation layer**
-- [ ] **P6 — Benchmark runner**
+- [x] **P5 — Approve / process / preview pipeline (R1–R4)**
+  - `backend/app/services/pipeline.py`: BFS reachability (`discover_impact`), recipient selector (`select_recipients`), content builder (`build_content`), and atomic pipeline runner (`run_impact_pipeline`).
+  - `backend/app/services/lifecycle.py`: `approve_decision` (authorizes decider or decider manager, 403 otherwise, idempotent on double approve), `process_decision` (409 on Draft, runs pipeline), `preview_decision` (read-only preview with zero DB writes/audits).
+  - `backend/app/services/messaging.py`: `finalize_message` with confidential facts guard (falls back to deterministic text if polished message leaks secrets).
+  - `backend/app/services/reversal.py`: stub raising 501 for prompt 6.
+  - `backend/app/api/decisions.py`: mounted endpoints `POST /{id}/approve`, `POST /{id}/process`, `GET /{id}/preview`.
+  - Parity verified: exact match with B1 reference engine on affected items, recipients, and redactions.
+  - 76 tests (75 passed, 1 xpassed).
+- [ ] **P6 — Benchmark runner & Reversals**
 - [ ] **P7 — Frontend: Decision Analysis**
 - [ ] **P8 — Frontend: Impact Explorer (React Flow)**
 - [ ] **P9 — Frontend: Action Centre + Dashboard + Audit**
@@ -64,3 +71,8 @@ Org build choice: Option (a) — directly reconstructed from DB rows in `orgcach
 P4 done: Restricted-view layer (`visibility.py`) and decisions endpoints (`create_decision`, `list_decisions`, `get_decision_detail`).
 Built: `services/visibility.py`, updated `services/decisions.py` and `api/decisions.py`, `tests/test_api_visibility.py`, `tests/test_api_decisions.py`.
 65 tests pass. Confidentiality guarantees verified across summary, detail, audit events, and notifications.
+
+### P5 — 2026-11-28
+P5 done: Approve/process/preview pipeline (R1–R4).
+Built: `services/pipeline.py`, `services/lifecycle.py`, `services/messaging.py`, `services/reversal.py` stub, `tests/test_api_lifecycle.py`.
+75 passed, 1 xpassed. Verified idempotent approval, authorization guards (403 for unauthorized approver), closed root pass-through handling, and exact parity with B1 engine.
