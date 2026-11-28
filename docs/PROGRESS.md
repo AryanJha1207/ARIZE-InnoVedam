@@ -51,7 +51,12 @@
   - `backend/app/api/audit.py`: `GET /api/audit` with limit and clearance-based event redaction.
   - `backend/app/api/decisions.py`: `POST /{id}/reverse`.
   - 88 tests green across entire test suite.
-- [ ] **P7 — Frontend: Decision Analysis**
+- [x] **P7 — Replay, reset, org summary, dashboard, graph, benchmark route**
+  - `backend/app/services/admin.py`: `replay` (order by timestamp, decision_id, actor 'system', counts processed=54, held=6), `reset` (removes UI decisions, resets workbook decisions to processed=0, wipes derived state), `dashboard` (matches fixture: decisions_approved=54, decisions_draft=6, actions_pending=202, actions_withdrawn=19, review_required=0), `org_summary` (30 employees, 120 work items, 132 dependencies, 60 decisions, 10 teams, 12 programs).
+  - `backend/app/services/graph.py`: `program_graph` (prerequisite -> dependent directed edges, 404 for missing program, visibility redaction of nodes).
+  - `backend/app/api/admin.py`: `POST /api/replay`, `POST /api/reset`, `POST /api/benchmark/run` (lazy import of `app.benchmark.run`, 501 envelope if not implemented).
+  - `backend/app/api/org.py`: `GET /api/org/summary`, `GET /api/dashboard`, `GET /api/programs/{id}/graph`.
+  - 98 tests green across entire test suite.
 - [ ] **P8 — Frontend: Impact Explorer (React Flow)**
 - [ ] **P9 — Frontend: Action Centre + Dashboard + Audit**
 - [ ] **P10 — Demo hardening**
@@ -88,3 +93,8 @@ Built: `services/pipeline.py`, `services/lifecycle.py`, `services/messaging.py`,
 P6 done: Reversals (R5), action transitions, resolve, notifications & audit endpoints.
 Built: `services/reversal.py`, `services/actions.py`, `api/notifications.py`, `api/audit.py`, updated `services/lifecycle.py`, `api/decisions.py`, `tests/test_api_reversal.py`, `tests/test_api_actions.py`.
 88 tests pass. P008 story matches fixtures, reversal uses stored scope, correction notifications carry reversal decision ID, transitions enforced, audit events redacted.
+
+### P7 — 2026-11-28
+P7 done: Replay, reset, org summary, dashboard, program graph, benchmark route.
+Built: `services/admin.py`, `services/graph.py`, updated `api/admin.py`, `api/org.py`, `tests/test_api_admin.py`.
+98 tests pass. Replay (all) produces processed=54, held_drafts=6; dashboard and org_summary equal fixtures exactly. Graph edges directed prerequisite -> dependent with clearance redaction. Benchmark route 501 fallback verified.

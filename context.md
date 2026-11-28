@@ -60,6 +60,20 @@ The system analyzes the downstream impact of approved business decisions on work
     - `restrict_audit_event(ev, decision_visibility, viewer)`: Sets `detail={"redacted": True}` if uncleared.
     - `restrict_graph(graph, viewer)`: Replaces uncleared node deliverables with `[Restricted]`.
 
+#### Admin & Graph Services (`backend/app/services/admin.py`, `backend/app/services/graph.py`) *(P7)*
+- **[`backend/app/services/admin.py`](file:///backend/app/services/admin.py)**
+  - *Handles:* Workbook replay, DB reset, dashboard metrics, and org summary.
+  - *Functions:*
+    - `split_ids(split)`: Reads `data/split.json` for dev/holdout/all.
+    - `replay(conn, split, actor)`: Processes workbook decisions in `(timestamp, decision_id)` order as system actor; audits `held_no_action` for drafts. Idempotent on replay.
+    - `reset(conn)`: Wipes derived tables; deletes UI decisions; restores workbook decisions to `imported_status` and `processed=0`.
+    - `dashboard(conn)`: Computes `DashboardCounts` matching `contracts/fixtures/dashboard.json`.
+    - `org_summary(conn)`: Computes `OrgSummary` matching `contracts/fixtures/org_summary.json`.
+- **[`backend/app/services/graph.py`](file:///backend/app/services/graph.py)**
+  - *Handles:* Program dependency graph construction.
+  - *Functions:*
+    - `program_graph(conn, program_id, viewer)`: Builds `ProgramGraph` with nodes and directed edges flowing `prerequisite -> dependent` (`GraphEdge(source=prereq, target=dependent)`). Applies `visibility.restrict_graph`.
+
 #### Decisions Service (`backend/app/services/decisions.py`) *(P4)*
 - **[`backend/app/services/decisions.py`](file:///backend/app/services/decisions.py)**
   - *Handles:* High-level decision lifecycle and viewing logic.
@@ -107,8 +121,17 @@ Auto-discovered by `app/main.py`. Any file exposing `router` is mounted with `X-
   - `POST /api/decisions/{id}/process` (processes approved workbook decision)
   - `POST /api/decisions/{id}/reverse` (creates Approved Reverse decision and applies reversal; idempotent)
   - `GET /api/decisions/{id}` (returns visibility redacted `DecisionDetail`)
-- **[`backend/app/api/admin.py`](file:///backend/app/api/admin.py)**: `POST /api/import` accepts optional file upload to reseed DB.
-- **[`backend/app/api/org.py`](file:///backend/app/api/org.py)**: `GET /api/health` (public), `GET /api/employees` (public, reads DB via `repo.list_employees` with workbook fallback).
+- **[`backend/app/api/admin.py`](file:///backend/app/api/admin.py)** *(P3, P7)*:
+  - `POST /api/import` (reseed DB from Excel)
+  - `POST /api/replay` (replays workbook decisions by split: all, dev, holdout)
+  - `POST /api/reset` (wipes derived state and UI decisions; resets workbook decisions)
+  - `POST /api/benchmark/run` (runs evaluation benchmark; returns 501 if not yet implemented)
+- **[`backend/app/api/org.py`](file:///backend/app/api/org.py)** *(P1, P7)*:
+  - `GET /api/health` (public)
+  - `GET /api/employees` (public, reads DB via `repo.list_employees` with workbook fallback)
+  - `GET /api/org/summary` (total employees, work items, dependencies, decisions, teams, programs)
+  - `GET /api/dashboard` (decision and action aggregate counts)
+  - `GET /api/programs/{id}/graph` (dependency DAG with nodes and edges flowing prerequisite -> dependent)
 - **[`backend/app/api/notifications.py`](file:///backend/app/api/notifications.py)** *(P6)*:
   - `GET /api/notifications` (lists notifications, `mine: bool = True`, `decision_id`, `status`)
   - `POST /api/notifications/{id}/transition` (transitions action status)
