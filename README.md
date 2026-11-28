@@ -35,6 +35,83 @@ make dev                 # start backend (:8000) and frontend (:5173) concurrent
 
 ---
 
+## Project Knowledge Graph
+
+The codebase has been analyzed and converted into a connected, queryable knowledge graph using the **graphify** tool. This graph captures meaningful relationships between modules, functions, classes, APIs, database tables, components, and dependencies.
+
+### Graph Location
+- **Interactive HTML visualization**: `graphify-out/graph.html` (open in browser)
+- **GraphRAG-ready JSON**: `graphify-out/graph.json` (668 nodes, 1970 edges, 26 communities)
+- **Audit report**: `graphify-out/GRAPH_REPORT.md` (community hubs, god nodes, surprising connections, import cycles)
+
+### Quick Preview
+The graph reveals 26 architectural communities including:
+- **Core domain**: `Employee`, `Org`, `DecisionDetail`, `AuditEvent`, `BenchmarkResult`
+- **API layer**: `api/decisions.py`, `api/admin.py`, `api/notifications.py`
+- **Services**: `lifecycle.py`, `pipeline.py`, `reversal.py`, `actions.py`, `admin.py`, `graph.py`
+- **Database**: `db.py`, `repo.py`, `connect()`, `tx()`
+- **Testing**: `test_api_*.py`, `test_engine.py`, `conftest.py`
+
+**God nodes** (most connected - core abstractions):
+1. `Employee` (72 edges) - central domain entity
+2. `connect()` (64 edges) - database connection factory
+3. `Org` (52 edges) - organization model from workbook
+4. `RippleEngine` (36 edges) - deterministic rule engine
+5. `ApiError` (35 edges) - standard error envelope
+6. `create_app()` (35 edges) - FastAPI factory
+7. `get_org()` (27 edges) - cached org accessor
+8. `apply_reversal()` (27 edges) - R5 reversal execution
+
+### Querying the Graph
+
+```bash
+# Shortest path between two concepts
+python3 -m graphify path "Employee" "RippleEngine"
+
+# Plain-language explanation of a node
+python3 -m graphify explain "RippleEngine"
+
+# BFS traversal for broad context
+python3 -m graphify query "How does approval trigger notifications?"
+
+# DFS for specific path tracing
+python3 -m graphify query "Show me the reversal flow" --dfs
+```
+
+### Regenerating the Graph
+
+```bash
+# Full rebuild (code-only, no LLM key needed)
+python3 -m graphify . --code-only
+
+# Incremental update after code changes (no API cost)
+python3 -m graphify update .
+
+# Re-cluster only (regenerate communities + report)
+python3 -m graphify cluster-only .
+
+# Generate GraphML for Gephi/yEd
+python3 -m graphify export graphml . --out graphify-out/graph.graphml
+
+# Generate SVG for embedding
+python3 -m graphify export svg . --out graphify-out/graph.svg
+```
+
+### Auto-update on Commit
+Install the git hook to auto-rebuild the graph after every commit:
+```bash
+graphify hook install
+```
+
+### Notes
+- The graph was built in `--code-only` mode (AST extraction only, no LLM API key required)
+- 93% of edges are EXTRACTED from source code, 7% are INFERRED (avg confidence 0.94)
+- Built from commit: `036ba74d` (run `git rev-parse HEAD` to check freshness)
+- Run `python3 -m graphify update .` after code changes to keep the graph current
+
+
+---
+
 ## 0. What is already in this folder
 
 | Path | What it is |
