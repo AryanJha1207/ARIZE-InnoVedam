@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { Button, ConfirmDialog } from '@/components/ui'
 import { useRippleSettings } from '@/context/settings'
+import { useRippleStore } from '@/context/rippleStore'
 import { useRippleToast } from '@/context/toast'
 import { MyProfileSection } from './components/MyProfileSection'
 import { AccountPreferencesSection } from './components/AccountPreferencesSection'
@@ -53,6 +54,7 @@ const SECTIONS: {
 
 const Settings: React.FC = () => {
   const { resetAllSettings } = useRippleSettings()
+  const { resetDemoData } = useRippleStore()
   const { info } = useRippleToast()
 
   const [activeSection, setActiveSection] = useState<SettingsSectionId>('profile')
@@ -60,8 +62,9 @@ const Settings: React.FC = () => {
 
   const handleResetAll = () => {
     resetAllSettings()
+    resetDemoData()
     setConfirmResetAll(false)
-    info('All Settings Restored', 'All preferences and profile edits were reset to defaults.')
+    info('All Settings Restored', 'All preferences, profile edits and demo data were reset to defaults.')
   }
 
   return (

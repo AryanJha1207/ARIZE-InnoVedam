@@ -7,8 +7,10 @@
 
 import React, { useState, useMemo, useEffect } from 'react'
 import { useSearchParams } from 'react-router'
-import { DEMO_TASKS, DEMO_PERSONAL_METRICS } from './data'
+import { DEMO_PERSONAL_METRICS } from './data'
 import type { TaskRecord, TaskStatus, TaskPriority, TaskCategory } from './data'
+import { useRippleStore } from '@/context/rippleStore'
+import { useRippleToast } from '@/context/toast'
 import { TasksHeader } from './components/TasksHeader'
 import { TaskMetricCards } from './components/TaskMetricCards'
 import { TaskFilters, type ViewMode } from './components/TaskFilters'
@@ -18,9 +20,10 @@ import { TaskDetailDrawer } from './components/TaskDetailDrawer'
 
 const MyTasks: React.FC = () => {
   const [searchParams] = useSearchParams()
+  const toast = useRippleToast()
+  const { tasks, updateTaskStatus } = useRippleStore()
 
   // State
-  const [tasks, setTasks] = useState<TaskRecord[]>(DEMO_TASKS)
   const [selectedTask, setSelectedTask] = useState<TaskRecord | null>(null)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<TaskStatus | 'all'>('all')
@@ -91,28 +94,14 @@ const MyTasks: React.FC = () => {
   }
 
   const handleStatusChange = (id: string, status: TaskStatus) => {
-    setTasks((prev) =>
-      prev.map((t) =>
-        t.id === id
-          ? {
-              ...t,
-              status,
-              ...(status === 'completed'
-                ? {
-                    completedDate: new Date().toISOString().slice(0, 10),
-                    actualHours: t.estimatedHours,
-                  }
-                : {}),
-            }
-          : t,
-      ),
-    )
+    updateTaskStatus(id, status)
     // Update selected task if open
     setSelectedTask((prev) => (prev?.id === id ? { ...prev, status } : prev))
+    toast.success('Task Updated', `Status changed to ${status.replace('_', ' ')}.`)
   }
 
   const handleTaskClick = (task: TaskRecord) => {
-    // Always use fresh task from state
+    // Always use fresh task from store
     const fresh = tasks.find((t) => t.id === task.id) ?? task
     setSelectedTask(fresh)
   }

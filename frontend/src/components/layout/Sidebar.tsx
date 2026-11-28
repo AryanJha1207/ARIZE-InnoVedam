@@ -18,7 +18,7 @@ import {
 } from 'lucide-react'
 import { useLayout } from '@/context/layout'
 import { useRippleSettings } from '@/context/settings'
-import { demoUnreadCount } from '@/data/demo'
+import { useRippleStore } from '@/context/rippleStore'
 import { cn } from '@/lib/cn'
 
 interface NavItem {
@@ -33,8 +33,8 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Overview',          to: '/overview',        icon: LayoutDashboard, group: 'main' },
   { label: 'Decisions',         to: '/decisions',       icon: FileCog,         group: 'main' },
   { label: 'Impact Explorer',   to: '/impact-explorer', icon: Network,         group: 'main' },
-  { label: 'Notifications',     to: '/notifications',   icon: Bell,            badge: demoUnreadCount, group: 'operations' },
-  { label: 'My Tasks',          to: '/my-tasks',        icon: ListChecks,      badge: 7, group: 'operations' },
+  { label: 'Notifications',     to: '/notifications',   icon: Bell,            group: 'operations' },
+  { label: 'My Tasks',          to: '/my-tasks',        icon: ListChecks,      group: 'operations' },
   { label: 'Employees & Teams', to: '/employees',       icon: Users,           group: 'management' },
   { label: 'Access Control',    to: '/access-control',  icon: ShieldCheck,     group: 'management' },
   { label: 'Audit History',     to: '/audit-history',   icon: ClipboardList,   group: 'system' },
@@ -51,7 +51,16 @@ const GROUP_LABELS: Record<string, string> = {
 export const Sidebar: React.FC = () => {
   const { sidebarCollapsed, toggleSidebar, mobileNavOpen, setMobileNavOpen } = useLayout()
   const { settings } = useRippleSettings()
+  const { notifications, tasks } = useRippleStore()
   const currentUser = settings.profile
+  const unreadCount = notifications.filter((n) => !n.read).length
+  const openTasksCount = tasks.filter((t) => t.status !== 'completed').length
+
+  const navItemsWithBadges = NAV_ITEMS.map((item) => {
+    if (item.to === '/notifications') return { ...item, badge: unreadCount || undefined }
+    if (item.to === '/my-tasks') return { ...item, badge: openTasksCount || undefined }
+    return item
+  })
 
   return (
     <>
@@ -126,7 +135,7 @@ export const Sidebar: React.FC = () => {
 
         {/* ── Navigation ── */}
         <nav className="flex-1 overflow-y-auto py-4 px-2 space-y-0.5" aria-label="Site navigation">
-          <NavItems items={NAV_ITEMS} collapsed={sidebarCollapsed} />
+          <NavItems items={navItemsWithBadges} collapsed={sidebarCollapsed} />
         </nav>
 
         {/* ── Bottom: User profile + collapse toggle ── */}

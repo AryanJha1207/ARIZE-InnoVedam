@@ -7,11 +7,11 @@
 
 import React, { useState, useMemo } from 'react'
 import {
-  DEMO_AUDIT_EVENTS,
   type AuditEventRecord,
   type AuditCategory,
   type AuditSeverity,
 } from './data'
+import { useRippleStore } from '@/context/rippleStore'
 import { AuditHeader, type DateRangeOption } from './components/AuditHeader'
 import { AuditMetrics } from './components/AuditMetrics'
 import { AuditFilters, type SortOrder } from './components/AuditFilters'
@@ -22,6 +22,7 @@ import { useRippleToast } from '@/context/toast'
 
 const AuditHistory: React.FC = () => {
   const { success } = useRippleToast()
+  const { auditEvents } = useRippleStore()
 
   // ── Filter & Sort State ──
   const [search, setSearch] = useState('')
@@ -37,24 +38,24 @@ const AuditHistory: React.FC = () => {
 
   // ── Derived Dropdown Options ──
   const availableActors = useMemo(() => {
-    return Array.from(new Set(DEMO_AUDIT_EVENTS.map((e) => e.actor))).sort()
-  }, [])
+    return Array.from(new Set(auditEvents.map((e) => e.actor))).sort()
+  }, [auditEvents])
 
   const availableDecisions = useMemo(() => {
     const map = new Map<string, string>()
-    DEMO_AUDIT_EVENTS.forEach((e) => {
+    auditEvents.forEach((e) => {
       if (e.relatedEntity.type === 'decision') {
         map.set(e.relatedEntity.id, e.relatedEntity.name)
       }
     })
     return Array.from(map.entries()).map(([id, name]) => ({ id, name }))
-  }, [])
+  }, [auditEvents])
 
   // ── Filtered & Sorted Events ──
   const filteredEvents = useMemo(() => {
     const q = search.trim().toLowerCase()
 
-    const filtered = DEMO_AUDIT_EVENTS.filter((event) => {
+    const filtered = auditEvents.filter((event) => {
       const matchSearch =
         !q ||
         event.title.toLowerCase().includes(q) ||
@@ -91,7 +92,7 @@ const AuditHistory: React.FC = () => {
       const diff = new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
       return sortOrder === 'newest' ? diff : -diff
     })
-  }, [search, categoryFilter, actorFilter, severityFilter, decisionFilter, dateRange, sortOrder])
+  }, [auditEvents, search, categoryFilter, actorFilter, severityFilter, decisionFilter, dateRange, sortOrder])
 
   const hasFilters =
     search.trim() !== '' ||
@@ -160,7 +161,7 @@ const AuditHistory: React.FC = () => {
       <div className="flex items-center justify-between text-xs text-ws-500">
         <span>
           Displaying <strong className="text-ws-800">{filteredEvents.length}</strong> of{' '}
-          <strong className="text-ws-800">{DEMO_AUDIT_EVENTS.length}</strong> recorded events
+          <strong className="text-ws-800">{auditEvents.length}</strong> recorded events
         </span>
         <span className="text-[11px] text-ws-400">
           Click any timeline entry to inspect full details and state transitions

@@ -7,13 +7,12 @@
 
 import React, { useState, useMemo } from 'react'
 import {
-  INITIAL_EMPLOYEES,
-  INITIAL_TEAMS,
   type EmployeeRecord,
   type TeamRecord,
   type EmployeeRole,
   type EmploymentStatus,
 } from './data'
+import { useRippleStore } from '@/context/rippleStore'
 import { EmployeesHeader, type ActiveTab } from './components/EmployeesHeader'
 import { OverviewMetrics } from './components/OverviewMetrics'
 import { EmployeeFilters, type ViewMode } from './components/EmployeeFilters'
@@ -29,10 +28,7 @@ import { useRippleToast } from '@/context/toast'
 
 const Employees: React.FC = () => {
   const { success } = useRippleToast()
-
-  // ── Master State ──
-  const [employees, setEmployees] = useState<EmployeeRecord[]>(INITIAL_EMPLOYEES)
-  const [teams, setTeams] = useState<TeamRecord[]>(INITIAL_TEAMS)
+  const { employees, teams, saveEmployee, saveTeam, assignTeamMember, removeTeamMember, changeTeamLeader } = useRippleStore()
 
   // ── Active Navigation Tab ──
   const [activeTab, setActiveTab] = useState<ActiveTab>('employees')
@@ -101,21 +97,13 @@ const Employees: React.FC = () => {
 
   const handleSaveEmployee = (empRecord: EmployeeRecord) => {
     const isExisting = employees.some((e) => e.id === empRecord.id)
-
+    saveEmployee(empRecord)
+    if (selectedEmployee?.id === empRecord.id) {
+      setSelectedEmployee(empRecord)
+    }
     if (isExisting) {
-      setEmployees((prev) => prev.map((e) => (e.id === empRecord.id ? empRecord : e)))
-      if (selectedEmployee?.id === empRecord.id) {
-        setSelectedEmployee(empRecord)
-      }
       success('Employee Updated', `${empRecord.name} (${empRecord.id}) has been updated.`)
     } else {
-      setEmployees((prev) => [empRecord, ...prev])
-      // Recalculate member count for team
-      setTeams((prev) =>
-        prev.map((t) =>
-          t.id === empRecord.teamId ? { ...t, memberCount: t.memberCount + 1 } : t
-        )
-      )
       success('Employee Created', `${empRecord.name} has been added to the organization.`)
     }
   }
@@ -133,15 +121,13 @@ const Employees: React.FC = () => {
 
   const handleSaveTeam = (teamRecord: TeamRecord) => {
     const isExisting = teams.some((t) => t.id === teamRecord.id)
-
+    saveTeam(teamRecord)
+    if (selectedTeam?.id === teamRecord.id) {
+      setSelectedTeam(teamRecord)
+    }
     if (isExisting) {
-      setTeams((prev) => prev.map((t) => (t.id === teamRecord.id ? teamRecord : t)))
-      if (selectedTeam?.id === teamRecord.id) {
-        setSelectedTeam(teamRecord)
-      }
       success('Team Updated', `${teamRecord.name} details have been updated.`)
     } else {
-      setTeams((prev) => [...prev, teamRecord])
       success('Team Created', `${teamRecord.name} (${teamRecord.id}) has been created.`)
     }
   }
@@ -150,74 +136,21 @@ const Employees: React.FC = () => {
   const handleAssignMember = (teamId: string, employeeId: string) => {
     const targetTeam = teams.find((t) => t.id === teamId)
     if (!targetTeam) return
-
-    setEmployees((prev) =>
-      prev.map((e) =>
-        e.id === employeeId
-          ? { ...e, teamId: targetTeam.id, team: targetTeam.name, department: targetTeam.department }
-          : e
-      )
-    )
-
-    setTeams((prev) =>
-      prev.map((t) =>
-        t.id === teamId ? { ...t, memberCount: t.memberCount + 1 } : t
-      )
-    )
-
+    assignTeamMember(teamId, employeeId)
     const emp = employees.find((e) => e.id === employeeId)
     success('Member Assigned', `${emp?.name || 'Employee'} has been assigned to ${targetTeam.name}.`)
   }
 
   const handleRemoveMember = (employeeId: string) => {
     const emp = employees.find((e) => e.id === employeeId)
-    const oldTeamId = emp?.teamId
-
-    setEmployees((prev) =>
-      prev.map((e) =>
-        e.id === employeeId
-          ? { ...e, teamId: 'TM-UNASSIGNED', team: 'Unassigned' }
-          : e
-      )
-    )
-
-    if (oldTeamId) {
-      setTeams((prev) =>
-        prev.map((t) =>
-          t.id === oldTeamId ? { ...t, memberCount: Math.max(0, t.memberCount - 1) } : t
-        )
-      )
-    }
-
+    removeTeamMember(employeeId)
     success('Member Unassigned', `${emp?.name || 'Employee'} removed from team and moved to Unassigned.`)
   }
 
   const handleChangeLeader = (teamId: string, leaderId: string) => {
     const newLeader = employees.find((e) => e.id === leaderId)
     if (!newLeader) return
-
-    setTeams((prev) =>
-      prev.map((t) =>
-        t.id === teamId
-          ? {
-              ...t,
-              leaderId: newLeader.id,
-              leaderName: newLeader.name,
-              leaderRole: newLeader.jobTitle,
-            }
-          : t
-      )
-    )
-
-    // Ensure leader is mapped to this team
-    setEmployees((prev) =>
-      prev.map((e) =>
-        e.id === leaderId
-          ? { ...e, teamId, team: teams.find((t) => t.id === teamId)?.name || e.team }
-          : e
-      )
-    )
-
+    changeTeamLeader(teamId, leaderId)
     if (selectedTeam?.id === teamId) {
       setSelectedTeam((prev) =>
         prev
@@ -230,7 +163,6 @@ const Employees: React.FC = () => {
           : null
       )
     }
-
     success('Team Leader Changed', `${newLeader.name} is now designated leader for the team.`)
   }
 

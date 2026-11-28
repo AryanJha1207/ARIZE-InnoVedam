@@ -7,13 +7,11 @@
 
 import React, { useState } from 'react'
 import {
-  INITIAL_ROLES,
-  INITIAL_POLICIES,
-  INITIAL_USER_ACCESS,
   type RoleRecord,
   type AccessPolicyRecord,
   type UserAccessRecord,
 } from './data'
+import { useRippleStore } from '@/context/rippleStore'
 import { AccessControlHeader, type AccessTab } from './components/AccessControlHeader'
 import { AccessMetrics } from './components/AccessMetrics'
 import { RolesManager } from './components/RolesManager'
@@ -28,15 +26,16 @@ import { useRippleToast } from '@/context/toast'
 
 const AccessControl: React.FC = () => {
   const { success, info } = useRippleToast()
-
-  // ── Master State ──
-  const [roles, setRoles] = useState<RoleRecord[]>(INITIAL_ROLES)
-  const [selectedRoleId, setSelectedRoleId] = useState<string>('ROLE-ADMIN')
-  const [users, setUsers] = useState<UserAccessRecord[]>(INITIAL_USER_ACCESS)
-  const [policies, setPolicies] = useState<AccessPolicyRecord[]>(INITIAL_POLICIES)
+  const {
+    roles, userAccess: users, policies,
+    saveRole, duplicateRole: storeDuplicateRole, deleteRole: storeDeleteRole,
+    toggleRolePermission, changeUserRole: storeChangeUserRole,
+    toggleUserAccessStatus, savePolicy, togglePolicyStatus: storeTogglePolicyStatus,
+  } = useRippleStore()
 
   // ── Navigation & Modals ──
   const [activeTab, setActiveTab] = useState<AccessTab>('roles')
+  const [selectedRoleId, setSelectedRoleId] = useState<string>('ROLE-ADMIN')
   const [selectedUserForDrawer, setSelectedUserForDrawer] = useState<UserAccessRecord | null>(null)
   const [showRoleModal, setShowRoleModal] = useState(false)
   const [roleToEdit, setRoleToEdit] = useState<RoleRecord | null>(null)
@@ -58,90 +57,49 @@ const AccessControl: React.FC = () => {
 
   const handleSaveRole = (roleRecord: RoleRecord) => {
     const isExisting = roles.some((r) => r.id === roleRecord.id)
-
+    saveRole(roleRecord)
+    if (!isExisting) setSelectedRoleId(roleRecord.id)
     if (isExisting) {
-      setRoles((prev) => prev.map((r) => (r.id === roleRecord.id ? roleRecord : r)))
       success('Role Updated', `Permissions and details saved for ${roleRecord.name}.`)
     } else {
-      setRoles((prev) => [...prev, roleRecord])
-      setSelectedRoleId(roleRecord.id)
       success('Role Created', `Custom role ${roleRecord.name} is now available.`)
     }
   }
 
   const handleDuplicateRole = (sourceRole: RoleRecord) => {
-    const newId = `ROLE-COPY-${Date.now().toString().slice(-4)}`
-    const duplicatedRole: RoleRecord = {
-      ...sourceRole,
-      id: newId,
-      name: `${sourceRole.name} (Copy)`,
-      isSystem: false,
-      accessLevel: 'Custom',
-      status: 'active',
-      permissions: [...sourceRole.permissions],
-    }
-
-    setRoles((prev) => [...prev, duplicatedRole])
-    setSelectedRoleId(newId)
-    info('Role Duplicated', `Created editable copy: ${duplicatedRole.name}`)
+    const dup = storeDuplicateRole(sourceRole)
+    setSelectedRoleId(dup.id)
+    info('Role Duplicated', `Created editable copy: ${sourceRole.name} (Copy)`)
   }
 
   const handleDeleteRole = (roleId: string) => {
     const role = roles.find((r) => r.id === roleId)
     if (!role || role.isSystem) return
-
-    setRoles((prev) => prev.filter((r) => r.id !== roleId))
-    if (selectedRoleId === roleId) {
-      setSelectedRoleId('ROLE-ADMIN')
-    }
+    storeDeleteRole(roleId)
+    if (selectedRoleId === roleId) setSelectedRoleId('ROLE-ADMIN')
     info('Role Deleted', `Custom role "${role.name}" was removed.`)
   }
 
   const handleTogglePermission = (permissionKey: string) => {
-    setRoles((prev) =>
-      prev.map((role) => {
-        if (role.id !== selectedRoleId) return role
-        const has = role.permissions.includes(permissionKey)
-        const updated = has
-          ? role.permissions.filter((k) => k !== permissionKey)
-          : [...role.permissions, permissionKey]
-        return { ...role, permissions: updated }
-      })
-    )
+    toggleRolePermission(selectedRoleId, permissionKey)
   }
 
   // ── User Access Handlers ──
   const handleChangeUserRole = (employeeId: string, newRoleId: string) => {
     const targetRole = roles.find((r) => r.id === newRoleId)
     if (!targetRole) return
-
-    setUsers((prev) =>
-      prev.map((u) =>
-        u.employeeId === employeeId
-          ? { ...u, roleId: targetRole.id, roleName: targetRole.name }
-          : u
-      )
-    )
-
+    storeChangeUserRole(employeeId, newRoleId)
     if (selectedUserForDrawer?.employeeId === employeeId) {
       setSelectedUserForDrawer((prev) =>
         prev ? { ...prev, roleId: targetRole.id, roleName: targetRole.name } : null
       )
     }
-
     const emp = users.find((u) => u.employeeId === employeeId)
     success('Role Reassigned', `${emp?.name} is now assigned as ${targetRole.name}.`)
   }
 
   const handleToggleUserStatus = (employeeId: string) => {
-    setUsers((prev) =>
-      prev.map((u) => {
-        if (u.employeeId !== employeeId) return u
-        const nextStatus = u.accountStatus === 'suspended' ? 'active' : 'suspended'
-        return { ...u, accountStatus: nextStatus }
-      })
-    )
-
+    toggleUserAccessStatus(employeeId)
     if (selectedUserForDrawer?.employeeId === employeeId) {
       setSelectedUserForDrawer((prev) => {
         if (!prev) return null
@@ -149,7 +107,6 @@ const AccessControl: React.FC = () => {
         return { ...prev, accountStatus: nextStatus }
       })
     }
-
     const emp = users.find((u) => u.employeeId === employeeId)
     const isNowSuspended = emp?.accountStatus !== 'suspended'
     if (isNowSuspended) {
@@ -172,24 +129,16 @@ const AccessControl: React.FC = () => {
 
   const handleSavePolicy = (policyRecord: AccessPolicyRecord) => {
     const isExisting = policies.some((p) => p.id === policyRecord.id)
-
+    savePolicy(policyRecord)
     if (isExisting) {
-      setPolicies((prev) => prev.map((p) => (p.id === policyRecord.id ? policyRecord : p)))
       success('Policy Saved', `${policyRecord.name} updated.`)
     } else {
-      setPolicies((prev) => [...prev, policyRecord])
       success('Policy Created', `${policyRecord.name} activated.`)
     }
   }
 
   const handleTogglePolicyStatus = (policyId: string) => {
-    setPolicies((prev) =>
-      prev.map((p) => {
-        if (p.id !== policyId) return p
-        const next = p.status === 'active' ? 'inactive' : 'active'
-        return { ...p, status: next }
-      })
-    )
+    storeTogglePolicyStatus(policyId)
   }
 
   return (

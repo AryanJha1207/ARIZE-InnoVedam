@@ -2,8 +2,8 @@ import React, { useState, useMemo } from 'react'
 import { useNavigate } from 'react-router'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { useRippleToast } from '@/context/toast'
+import { useRippleStore } from '@/context/rippleStore'
 import {
-  initialNotifications,
   DEFAULT_PREFERENCES,
   type NotificationRecord,
   type NotificationPreferences,
@@ -42,8 +42,13 @@ function loadPreferences(): NotificationPreferences {
 const Notifications: React.FC = () => {
   const navigate = useNavigate()
   const toast = useRippleToast()
+  const {
+    notifications,
+    markNotificationRead,
+    markAllNotificationsRead,
+    acknowledgeNotification,
+  } = useRippleStore()
 
-  const [notifications, setNotifications] = useState<NotificationRecord[]>(initialNotifications)
   const [filters, setFilters] = useState<NotificationFilterState>(DEFAULT_FILTERS)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [detailId, setDetailId] = useState<string | null>(null)
@@ -110,41 +115,25 @@ const Notifications: React.FC = () => {
   }
 
   const handleMarkOneRead = (n: NotificationRecord) => {
-    setNotifications((prev) =>
-      prev.map((item) => (item.id === n.id ? { ...item, read: true } : item))
-    )
+    markNotificationRead(n.id)
     toast.success('Marked as read', n.title)
   }
 
   const handleAcknowledge = (n: NotificationRecord) => {
-    const nowIso = new Date().toISOString()
-    setNotifications((prev) =>
-      prev.map((item) =>
-        item.id === n.id
-          ? {
-              ...item,
-              read: true,
-              acknowledgementStatus: 'acknowledged',
-              acknowledgedAt: nowIso,
-            }
-          : item
-      )
-    )
+    acknowledgeNotification(n.id)
     toast.success('Notification acknowledged', `${n.id} confirmed and recorded.`)
   }
 
   const handleMarkSelectedRead = () => {
     if (selectedIds.size === 0) return
     const count = selectedIds.size
-    setNotifications((prev) =>
-      prev.map((item) => (selectedIds.has(item.id) ? { ...item, read: true } : item))
-    )
+    selectedIds.forEach((id) => markNotificationRead(id))
     setSelectedIds(new Set())
     toast.success('Marked as read', `${count} selected notifications marked as read.`)
   }
 
   const handleConfirmMarkAllRead = () => {
-    setNotifications((prev) => prev.map((item) => ({ ...item, read: true })))
+    markAllNotificationsRead()
     setSelectedIds(new Set())
     setConfirmMarkAllOpen(false)
     toast.success('All caught up', 'All notifications marked as read.')

@@ -1,0 +1,2341 @@
+{
+ "Employee": {
+  "additionalProperties": false,
+  "properties": {
+   "employee_id": {
+    "title": "Employee Id",
+    "type": "string"
+   },
+   "team": {
+    "title": "Team",
+    "type": "string"
+   },
+   "role": {
+    "title": "Role",
+    "type": "string"
+   },
+   "manager_id": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Manager Id"
+   },
+   "clearance": {
+    "enum": [
+     "Internal",
+     "Confidential"
+    ],
+    "title": "Clearance",
+    "type": "string"
+   }
+  },
+  "required": [
+   "employee_id",
+   "team",
+   "role",
+   "clearance"
+  ],
+  "title": "Employee",
+  "type": "object"
+ },
+ "WorkItem": {
+  "additionalProperties": false,
+  "properties": {
+   "work_id": {
+    "title": "Work Id",
+    "type": "string"
+   },
+   "program_id": {
+    "title": "Program Id",
+    "type": "string"
+   },
+   "deliverable": {
+    "title": "Deliverable",
+    "type": "string"
+   },
+   "owner_id": {
+    "title": "Owner Id",
+    "type": "string"
+   },
+   "team": {
+    "title": "Team",
+    "type": "string"
+   },
+   "status": {
+    "enum": [
+     "Open",
+     "Closed"
+    ],
+    "title": "Status",
+    "type": "string"
+   },
+   "due_date": {
+    "title": "Due Date",
+    "type": "string"
+   },
+   "visibility": {
+    "enum": [
+     "Internal",
+     "Confidential"
+    ],
+    "title": "Visibility",
+    "type": "string"
+   }
+  },
+  "required": [
+   "work_id",
+   "program_id",
+   "deliverable",
+   "owner_id",
+   "team",
+   "status",
+   "due_date",
+   "visibility"
+  ],
+  "title": "WorkItem",
+  "type": "object"
+ },
+ "Issue": {
+  "additionalProperties": false,
+  "properties": {
+   "severity": {
+    "enum": [
+     "blocking",
+     "warning"
+    ],
+    "title": "Severity",
+    "type": "string"
+   },
+   "code": {
+    "title": "Code",
+    "type": "string"
+   },
+   "message": {
+    "title": "Message",
+    "type": "string"
+   },
+   "ref": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Ref"
+   }
+  },
+  "required": [
+   "severity",
+   "code",
+   "message"
+  ],
+  "title": "Issue",
+  "type": "object"
+ },
+ "Decision": {
+  "additionalProperties": false,
+  "properties": {
+   "decision_id": {
+    "title": "Decision Id",
+    "type": "string"
+   },
+   "timestamp": {
+    "title": "Timestamp",
+    "type": "string"
+   },
+   "program_id": {
+    "title": "Program Id",
+    "type": "string"
+   },
+   "root_work_id": {
+    "title": "Root Work Id",
+    "type": "string"
+   },
+   "decider_id": {
+    "title": "Decider Id",
+    "type": "string"
+   },
+   "decision_type": {
+    "enum": [
+     "Budget revision",
+     "Reschedule",
+     "Cancel",
+     "Suspend",
+     "Scope change",
+     "Reverse",
+     "Other"
+    ],
+    "title": "Decision Type",
+    "type": "string"
+   },
+   "status": {
+    "enum": [
+     "Draft",
+     "Approved",
+     "Revised",
+     "Reversed"
+    ],
+    "title": "Status",
+    "type": "string"
+   },
+   "visibility": {
+    "enum": [
+     "Internal",
+     "Confidential"
+    ],
+    "title": "Visibility",
+    "type": "string"
+   },
+   "reverses_id": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Reverses Id"
+   },
+   "decision_text": {
+    "title": "Decision Text",
+    "type": "string"
+   },
+   "processed": {
+    "default": false,
+    "title": "Processed",
+    "type": "boolean"
+   }
+  },
+  "required": [
+   "decision_id",
+   "timestamp",
+   "program_id",
+   "root_work_id",
+   "decider_id",
+   "decision_type",
+   "status",
+   "visibility",
+   "decision_text"
+  ],
+  "title": "Decision",
+  "type": "object"
+ },
+ "ItemRef": {
+  "additionalProperties": false,
+  "properties": {
+   "work_id": {
+    "title": "Work Id",
+    "type": "string"
+   },
+   "deliverable": {
+    "title": "Deliverable",
+    "type": "string"
+   },
+   "program_id": {
+    "title": "Program Id",
+    "type": "string"
+   },
+   "due_date": {
+    "title": "Due Date",
+    "type": "string"
+   }
+  },
+  "required": [
+   "work_id",
+   "deliverable",
+   "program_id",
+   "due_date"
+  ],
+  "title": "ItemRef",
+  "type": "object"
+ },
+ "ImpactItem": {
+  "additionalProperties": false,
+  "properties": {
+   "work_id": {
+    "title": "Work Id",
+    "type": "string"
+   },
+   "depth": {
+    "title": "Depth",
+    "type": "integer"
+   },
+   "kind": {
+    "enum": [
+     "root",
+     "direct",
+     "indirect"
+    ],
+    "title": "Kind",
+    "type": "string"
+   },
+   "via_work_id": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Via Work Id"
+   },
+   "path": {
+    "items": {
+     "type": "string"
+    },
+    "title": "Path",
+    "type": "array"
+   },
+   "owner_id": {
+    "title": "Owner Id",
+    "type": "string"
+   },
+   "work_status": {
+    "enum": [
+     "Open",
+     "Closed"
+    ],
+    "title": "Work Status",
+    "type": "string"
+   },
+   "notify_owner": {
+    "title": "Notify Owner",
+    "type": "boolean"
+   },
+   "reason": {
+    "title": "Reason",
+    "type": "string"
+   }
+  },
+  "required": [
+   "work_id",
+   "depth",
+   "kind",
+   "path",
+   "owner_id",
+   "work_status",
+   "notify_owner",
+   "reason"
+  ],
+  "title": "ImpactItem",
+  "type": "object"
+ },
+ "ExcludedItem": {
+  "additionalProperties": false,
+  "properties": {
+   "work_id": {
+    "title": "Work Id",
+    "type": "string"
+   },
+   "reason": {
+    "title": "Reason",
+    "type": "string"
+   }
+  },
+  "required": [
+   "work_id",
+   "reason"
+  ],
+  "title": "ExcludedItem",
+  "type": "object"
+ },
+ "NotificationContent": {
+  "$defs": {
+   "ItemRef": {
+    "additionalProperties": false,
+    "properties": {
+     "work_id": {
+      "title": "Work Id",
+      "type": "string"
+     },
+     "deliverable": {
+      "title": "Deliverable",
+      "type": "string"
+     },
+     "program_id": {
+      "title": "Program Id",
+      "type": "string"
+     },
+     "due_date": {
+      "title": "Due Date",
+      "type": "string"
+     }
+    },
+    "required": [
+     "work_id",
+     "deliverable",
+     "program_id",
+     "due_date"
+    ],
+    "title": "ItemRef",
+    "type": "object"
+   }
+  },
+  "additionalProperties": false,
+  "properties": {
+   "redacted": {
+    "title": "Redacted",
+    "type": "boolean"
+   },
+   "your_items": {
+    "items": {
+     "$ref": "#/$defs/ItemRef"
+    },
+    "title": "Your Items",
+    "type": "array"
+   },
+   "decision_type": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Decision Type"
+   },
+   "decision_text": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Decision Text"
+   },
+   "decider_id": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Decider Id"
+   },
+   "safe_context": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Safe Context"
+   },
+   "message": {
+    "title": "Message",
+    "type": "string"
+   }
+  },
+  "required": [
+   "redacted",
+   "your_items",
+   "message"
+  ],
+  "title": "NotificationContent",
+  "type": "object"
+ },
+ "Notification": {
+  "$defs": {
+   "ItemRef": {
+    "additionalProperties": false,
+    "properties": {
+     "work_id": {
+      "title": "Work Id",
+      "type": "string"
+     },
+     "deliverable": {
+      "title": "Deliverable",
+      "type": "string"
+     },
+     "program_id": {
+      "title": "Program Id",
+      "type": "string"
+     },
+     "due_date": {
+      "title": "Due Date",
+      "type": "string"
+     }
+    },
+    "required": [
+     "work_id",
+     "deliverable",
+     "program_id",
+     "due_date"
+    ],
+    "title": "ItemRef",
+    "type": "object"
+   },
+   "NotificationContent": {
+    "additionalProperties": false,
+    "properties": {
+     "redacted": {
+      "title": "Redacted",
+      "type": "boolean"
+     },
+     "your_items": {
+      "items": {
+       "$ref": "#/$defs/ItemRef"
+      },
+      "title": "Your Items",
+      "type": "array"
+     },
+     "decision_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Decision Type"
+     },
+     "decision_text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Decision Text"
+     },
+     "decider_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Decider Id"
+     },
+     "safe_context": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Safe Context"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     }
+    },
+    "required": [
+     "redacted",
+     "your_items",
+     "message"
+    ],
+    "title": "NotificationContent",
+    "type": "object"
+   }
+  },
+  "additionalProperties": false,
+  "properties": {
+   "notification_id": {
+    "title": "Notification Id",
+    "type": "string"
+   },
+   "decision_id": {
+    "title": "Decision Id",
+    "type": "string"
+   },
+   "recipient_id": {
+    "title": "Recipient Id",
+    "type": "string"
+   },
+   "kind": {
+    "enum": [
+     "action",
+     "correction"
+    ],
+    "title": "Kind",
+    "type": "string"
+   },
+   "work_ids": {
+    "items": {
+     "type": "string"
+    },
+    "title": "Work Ids",
+    "type": "array"
+   },
+   "status": {
+    "enum": [
+     "Pending",
+     "Acknowledged",
+     "InProgress",
+     "Completed",
+     "Blocked",
+     "Withdrawn",
+     "ReviewRequired"
+    ],
+    "title": "Status",
+    "type": "string"
+   },
+   "supersedes_id": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Supersedes Id"
+   },
+   "content": {
+    "$ref": "#/$defs/NotificationContent"
+   },
+   "history": {
+    "items": {
+     "type": "string"
+    },
+    "title": "History",
+    "type": "array"
+   },
+   "created_at": {
+    "title": "Created At",
+    "type": "string"
+   },
+   "updated_at": {
+    "title": "Updated At",
+    "type": "string"
+   }
+  },
+  "required": [
+   "notification_id",
+   "decision_id",
+   "recipient_id",
+   "kind",
+   "work_ids",
+   "status",
+   "content",
+   "history",
+   "created_at",
+   "updated_at"
+  ],
+  "title": "Notification",
+  "type": "object"
+ },
+ "ReviewItem": {
+  "additionalProperties": false,
+  "properties": {
+   "review_id": {
+    "title": "Review Id",
+    "type": "string"
+   },
+   "decision_id": {
+    "title": "Decision Id",
+    "type": "string"
+   },
+   "reason": {
+    "title": "Reason",
+    "type": "string"
+   },
+   "state": {
+    "enum": [
+     "Open",
+     "Resolved"
+    ],
+    "title": "State",
+    "type": "string"
+   }
+  },
+  "required": [
+   "review_id",
+   "decision_id",
+   "reason",
+   "state"
+  ],
+  "title": "ReviewItem",
+  "type": "object"
+ },
+ "DecisionDetail": {
+  "$defs": {
+   "Decision": {
+    "additionalProperties": false,
+    "properties": {
+     "decision_id": {
+      "title": "Decision Id",
+      "type": "string"
+     },
+     "timestamp": {
+      "title": "Timestamp",
+      "type": "string"
+     },
+     "program_id": {
+      "title": "Program Id",
+      "type": "string"
+     },
+     "root_work_id": {
+      "title": "Root Work Id",
+      "type": "string"
+     },
+     "decider_id": {
+      "title": "Decider Id",
+      "type": "string"
+     },
+     "decision_type": {
+      "enum": [
+       "Budget revision",
+       "Reschedule",
+       "Cancel",
+       "Suspend",
+       "Scope change",
+       "Reverse",
+       "Other"
+      ],
+      "title": "Decision Type",
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "Draft",
+       "Approved",
+       "Revised",
+       "Reversed"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "visibility": {
+      "enum": [
+       "Internal",
+       "Confidential"
+      ],
+      "title": "Visibility",
+      "type": "string"
+     },
+     "reverses_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Reverses Id"
+     },
+     "decision_text": {
+      "title": "Decision Text",
+      "type": "string"
+     },
+     "processed": {
+      "default": false,
+      "title": "Processed",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "decision_id",
+     "timestamp",
+     "program_id",
+     "root_work_id",
+     "decider_id",
+     "decision_type",
+     "status",
+     "visibility",
+     "decision_text"
+    ],
+    "title": "Decision",
+    "type": "object"
+   },
+   "ExcludedItem": {
+    "additionalProperties": false,
+    "properties": {
+     "work_id": {
+      "title": "Work Id",
+      "type": "string"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "work_id",
+     "reason"
+    ],
+    "title": "ExcludedItem",
+    "type": "object"
+   },
+   "ImpactItem": {
+    "additionalProperties": false,
+    "properties": {
+     "work_id": {
+      "title": "Work Id",
+      "type": "string"
+     },
+     "depth": {
+      "title": "Depth",
+      "type": "integer"
+     },
+     "kind": {
+      "enum": [
+       "root",
+       "direct",
+       "indirect"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "via_work_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Via Work Id"
+     },
+     "path": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Path",
+      "type": "array"
+     },
+     "owner_id": {
+      "title": "Owner Id",
+      "type": "string"
+     },
+     "work_status": {
+      "enum": [
+       "Open",
+       "Closed"
+      ],
+      "title": "Work Status",
+      "type": "string"
+     },
+     "notify_owner": {
+      "title": "Notify Owner",
+      "type": "boolean"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "work_id",
+     "depth",
+     "kind",
+     "path",
+     "owner_id",
+     "work_status",
+     "notify_owner",
+     "reason"
+    ],
+    "title": "ImpactItem",
+    "type": "object"
+   },
+   "ItemRef": {
+    "additionalProperties": false,
+    "properties": {
+     "work_id": {
+      "title": "Work Id",
+      "type": "string"
+     },
+     "deliverable": {
+      "title": "Deliverable",
+      "type": "string"
+     },
+     "program_id": {
+      "title": "Program Id",
+      "type": "string"
+     },
+     "due_date": {
+      "title": "Due Date",
+      "type": "string"
+     }
+    },
+    "required": [
+     "work_id",
+     "deliverable",
+     "program_id",
+     "due_date"
+    ],
+    "title": "ItemRef",
+    "type": "object"
+   },
+   "Notification": {
+    "additionalProperties": false,
+    "properties": {
+     "notification_id": {
+      "title": "Notification Id",
+      "type": "string"
+     },
+     "decision_id": {
+      "title": "Decision Id",
+      "type": "string"
+     },
+     "recipient_id": {
+      "title": "Recipient Id",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "action",
+       "correction"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "work_ids": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Work Ids",
+      "type": "array"
+     },
+     "status": {
+      "enum": [
+       "Pending",
+       "Acknowledged",
+       "InProgress",
+       "Completed",
+       "Blocked",
+       "Withdrawn",
+       "ReviewRequired"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "supersedes_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Supersedes Id"
+     },
+     "content": {
+      "$ref": "#/$defs/NotificationContent"
+     },
+     "history": {
+      "items": {
+       "type": "string"
+      },
+      "title": "History",
+      "type": "array"
+     },
+     "created_at": {
+      "title": "Created At",
+      "type": "string"
+     },
+     "updated_at": {
+      "title": "Updated At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "notification_id",
+     "decision_id",
+     "recipient_id",
+     "kind",
+     "work_ids",
+     "status",
+     "content",
+     "history",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "Notification",
+    "type": "object"
+   },
+   "NotificationContent": {
+    "additionalProperties": false,
+    "properties": {
+     "redacted": {
+      "title": "Redacted",
+      "type": "boolean"
+     },
+     "your_items": {
+      "items": {
+       "$ref": "#/$defs/ItemRef"
+      },
+      "title": "Your Items",
+      "type": "array"
+     },
+     "decision_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Decision Type"
+     },
+     "decision_text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Decision Text"
+     },
+     "decider_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Decider Id"
+     },
+     "safe_context": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Safe Context"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     }
+    },
+    "required": [
+     "redacted",
+     "your_items",
+     "message"
+    ],
+    "title": "NotificationContent",
+    "type": "object"
+   },
+   "ReviewItem": {
+    "additionalProperties": false,
+    "properties": {
+     "review_id": {
+      "title": "Review Id",
+      "type": "string"
+     },
+     "decision_id": {
+      "title": "Decision Id",
+      "type": "string"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     },
+     "state": {
+      "enum": [
+       "Open",
+       "Resolved"
+      ],
+      "title": "State",
+      "type": "string"
+     }
+    },
+    "required": [
+     "review_id",
+     "decision_id",
+     "reason",
+     "state"
+    ],
+    "title": "ReviewItem",
+    "type": "object"
+   }
+  },
+  "additionalProperties": false,
+  "properties": {
+   "decision": {
+    "$ref": "#/$defs/Decision"
+   },
+   "impact": {
+    "items": {
+     "$ref": "#/$defs/ImpactItem"
+    },
+    "title": "Impact",
+    "type": "array"
+   },
+   "excluded": {
+    "items": {
+     "$ref": "#/$defs/ExcludedItem"
+    },
+    "title": "Excluded",
+    "type": "array"
+   },
+   "recipients": {
+    "items": {
+     "type": "string"
+    },
+    "title": "Recipients",
+    "type": "array"
+   },
+   "notifications": {
+    "items": {
+     "$ref": "#/$defs/Notification"
+    },
+    "title": "Notifications",
+    "type": "array"
+   },
+   "reverses": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Reverses"
+   },
+   "reversed_by": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Reversed By"
+   },
+   "review_items": {
+    "default": [],
+    "items": {
+     "$ref": "#/$defs/ReviewItem"
+    },
+    "title": "Review Items",
+    "type": "array"
+   },
+   "note": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Note"
+   }
+  },
+  "required": [
+   "decision",
+   "impact",
+   "excluded",
+   "recipients",
+   "notifications"
+  ],
+  "title": "DecisionDetail",
+  "type": "object"
+ },
+ "DecisionSummary": {
+  "additionalProperties": false,
+  "properties": {
+   "decision_id": {
+    "title": "Decision Id",
+    "type": "string"
+   },
+   "timestamp": {
+    "title": "Timestamp",
+    "type": "string"
+   },
+   "program_id": {
+    "title": "Program Id",
+    "type": "string"
+   },
+   "decision_type": {
+    "title": "Decision Type",
+    "type": "string"
+   },
+   "status": {
+    "enum": [
+     "Draft",
+     "Approved",
+     "Revised",
+     "Reversed"
+    ],
+    "title": "Status",
+    "type": "string"
+   },
+   "visibility": {
+    "enum": [
+     "Internal",
+     "Confidential"
+    ],
+    "title": "Visibility",
+    "type": "string"
+   },
+   "root_work_id": {
+    "title": "Root Work Id",
+    "type": "string"
+   },
+   "decider_id": {
+    "title": "Decider Id",
+    "type": "string"
+   },
+   "reverses_id": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Reverses Id"
+   },
+   "processed": {
+    "title": "Processed",
+    "type": "boolean"
+   },
+   "text": {
+    "title": "Text",
+    "type": "string"
+   }
+  },
+  "required": [
+   "decision_id",
+   "timestamp",
+   "program_id",
+   "decision_type",
+   "status",
+   "visibility",
+   "root_work_id",
+   "decider_id",
+   "processed",
+   "text"
+  ],
+  "title": "DecisionSummary",
+  "type": "object"
+ },
+ "Interpretation": {
+  "additionalProperties": false,
+  "properties": {
+   "decision_type": {
+    "enum": [
+     "Budget revision",
+     "Reschedule",
+     "Cancel",
+     "Suspend",
+     "Scope change",
+     "Reverse",
+     "Other"
+    ],
+    "title": "Decision Type",
+    "type": "string"
+   },
+   "program_id": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Program Id"
+   },
+   "root_work_id": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Root Work Id"
+   },
+   "deliverable": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Deliverable"
+   },
+   "reverses_id": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Reverses Id"
+   },
+   "instruction": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Instruction"
+   },
+   "visibility": {
+    "anyOf": [
+     {
+      "enum": [
+       "Internal",
+       "Confidential"
+      ],
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Visibility"
+   },
+   "missing": {
+    "default": [],
+    "items": {
+     "type": "string"
+    },
+    "title": "Missing",
+    "type": "array"
+   },
+   "confidence": {
+    "default": 1.0,
+    "title": "Confidence",
+    "type": "number"
+   },
+   "source": {
+    "default": "template",
+    "enum": [
+     "structured",
+     "template",
+     "llm"
+    ],
+    "title": "Source",
+    "type": "string"
+   }
+  },
+  "required": [
+   "decision_type"
+  ],
+  "title": "Interpretation",
+  "type": "object"
+ },
+ "InterpretRequest": {
+  "additionalProperties": false,
+  "properties": {
+   "text": {
+    "title": "Text",
+    "type": "string"
+   },
+   "visibility": {
+    "anyOf": [
+     {
+      "enum": [
+       "Internal",
+       "Confidential"
+      ],
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Visibility"
+   }
+  },
+  "required": [
+   "text"
+  ],
+  "title": "InterpretRequest",
+  "type": "object"
+ },
+ "InterpretResult": {
+  "$defs": {
+   "Interpretation": {
+    "additionalProperties": false,
+    "properties": {
+     "decision_type": {
+      "enum": [
+       "Budget revision",
+       "Reschedule",
+       "Cancel",
+       "Suspend",
+       "Scope change",
+       "Reverse",
+       "Other"
+      ],
+      "title": "Decision Type",
+      "type": "string"
+     },
+     "program_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Program Id"
+     },
+     "root_work_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Root Work Id"
+     },
+     "deliverable": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Deliverable"
+     },
+     "reverses_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Reverses Id"
+     },
+     "instruction": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Instruction"
+     },
+     "visibility": {
+      "anyOf": [
+       {
+        "enum": [
+         "Internal",
+         "Confidential"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Visibility"
+     },
+     "missing": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Missing",
+      "type": "array"
+     },
+     "confidence": {
+      "default": 1.0,
+      "title": "Confidence",
+      "type": "number"
+     },
+     "source": {
+      "default": "template",
+      "enum": [
+       "structured",
+       "template",
+       "llm"
+      ],
+      "title": "Source",
+      "type": "string"
+     }
+    },
+    "required": [
+     "decision_type"
+    ],
+    "title": "Interpretation",
+    "type": "object"
+   }
+  },
+  "additionalProperties": false,
+  "properties": {
+   "status": {
+    "enum": [
+     "ok",
+     "needs_clarification"
+    ],
+    "title": "Status",
+    "type": "string"
+   },
+   "interpretation": {
+    "$ref": "#/$defs/Interpretation"
+   },
+   "questions": {
+    "default": [],
+    "items": {
+     "type": "string"
+    },
+    "title": "Questions",
+    "type": "array"
+   }
+  },
+  "required": [
+   "status",
+   "interpretation"
+  ],
+  "title": "InterpretResult",
+  "type": "object"
+ },
+ "CreateDecisionRequest": {
+  "additionalProperties": false,
+  "properties": {
+   "text": {
+    "title": "Text",
+    "type": "string"
+   },
+   "visibility": {
+    "default": "Internal",
+    "enum": [
+     "Internal",
+     "Confidential"
+    ],
+    "title": "Visibility",
+    "type": "string"
+   },
+   "program_id": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Program Id"
+   },
+   "root_work_id": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Root Work Id"
+   },
+   "decision_type": {
+    "anyOf": [
+     {
+      "enum": [
+       "Budget revision",
+       "Reschedule",
+       "Cancel",
+       "Suspend",
+       "Scope change",
+       "Reverse",
+       "Other"
+      ],
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Decision Type"
+   },
+   "reverses_id": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Reverses Id"
+   }
+  },
+  "required": [
+   "text"
+  ],
+  "title": "CreateDecisionRequest",
+  "type": "object"
+ },
+ "TransitionRequest": {
+  "additionalProperties": false,
+  "properties": {
+   "to": {
+    "enum": [
+     "Acknowledged",
+     "InProgress",
+     "Completed",
+     "Blocked"
+    ],
+    "title": "To",
+    "type": "string"
+   },
+   "note": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Note"
+   }
+  },
+  "required": [
+   "to"
+  ],
+  "title": "TransitionRequest",
+  "type": "object"
+ },
+ "AuditEvent": {
+  "additionalProperties": false,
+  "properties": {
+   "seq": {
+    "title": "Seq",
+    "type": "integer"
+   },
+   "ts": {
+    "title": "Ts",
+    "type": "string"
+   },
+   "decision_id": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Decision Id"
+   },
+   "event": {
+    "title": "Event",
+    "type": "string"
+   },
+   "actor": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Actor"
+   },
+   "detail": {
+    "additionalProperties": true,
+    "default": {},
+    "title": "Detail",
+    "type": "object"
+   }
+  },
+  "required": [
+   "seq",
+   "ts",
+   "event"
+  ],
+  "title": "AuditEvent",
+  "type": "object"
+ },
+ "DashboardCounts": {
+  "additionalProperties": false,
+  "properties": {
+   "decisions_by_status": {
+    "additionalProperties": {
+     "type": "integer"
+    },
+    "title": "Decisions By Status",
+    "type": "object"
+   },
+   "actions_by_status": {
+    "additionalProperties": {
+     "type": "integer"
+    },
+    "title": "Actions By Status",
+    "type": "object"
+   },
+   "review_open": {
+    "title": "Review Open",
+    "type": "integer"
+   },
+   "redacted_notifications": {
+    "title": "Redacted Notifications",
+    "type": "integer"
+   },
+   "drafts_held": {
+    "title": "Drafts Held",
+    "type": "integer"
+   }
+  },
+  "required": [
+   "decisions_by_status",
+   "actions_by_status",
+   "review_open",
+   "redacted_notifications",
+   "drafts_held"
+  ],
+  "title": "DashboardCounts",
+  "type": "object"
+ },
+ "SetScore": {
+  "additionalProperties": false,
+  "properties": {
+   "precision": {
+    "title": "Precision",
+    "type": "number"
+   },
+   "recall": {
+    "title": "Recall",
+    "type": "number"
+   },
+   "f1": {
+    "title": "F1",
+    "type": "number"
+   }
+  },
+  "required": [
+   "precision",
+   "recall",
+   "f1"
+  ],
+  "title": "SetScore",
+  "type": "object"
+ },
+ "BenchmarkResult": {
+  "$defs": {
+   "SetScore": {
+    "additionalProperties": false,
+    "properties": {
+     "precision": {
+      "title": "Precision",
+      "type": "number"
+     },
+     "recall": {
+      "title": "Recall",
+      "type": "number"
+     },
+     "f1": {
+      "title": "F1",
+      "type": "number"
+     }
+    },
+    "required": [
+     "precision",
+     "recall",
+     "f1"
+    ],
+    "title": "SetScore",
+    "type": "object"
+   }
+  },
+  "additionalProperties": false,
+  "properties": {
+   "split": {
+    "enum": [
+     "dev",
+     "holdout",
+     "all"
+    ],
+    "title": "Split",
+    "type": "string"
+   },
+   "decisions": {
+    "title": "Decisions",
+    "type": "integer"
+   },
+   "affected_work": {
+    "$ref": "#/$defs/SetScore"
+   },
+   "recipients": {
+    "$ref": "#/$defs/SetScore"
+   },
+   "redaction_correct": {
+    "title": "Redaction Correct",
+    "type": "number"
+   },
+   "action_status_correct": {
+    "title": "Action Status Correct",
+    "type": "number"
+   },
+   "failures": {
+    "default": [],
+    "items": {
+     "type": "string"
+    },
+    "title": "Failures",
+    "type": "array"
+   }
+  },
+  "required": [
+   "split",
+   "decisions",
+   "affected_work",
+   "recipients",
+   "redaction_correct",
+   "action_status_correct"
+  ],
+  "title": "BenchmarkResult",
+  "type": "object"
+ },
+ "ErrorDetail": {
+  "additionalProperties": false,
+  "properties": {
+   "code": {
+    "title": "Code",
+    "type": "string"
+   },
+   "message": {
+    "title": "Message",
+    "type": "string"
+   },
+   "details": {
+    "additionalProperties": true,
+    "default": {},
+    "title": "Details",
+    "type": "object"
+   }
+  },
+  "required": [
+   "code",
+   "message"
+  ],
+  "title": "ErrorDetail",
+  "type": "object"
+ },
+ "ErrorResponse": {
+  "$defs": {
+   "ErrorDetail": {
+    "additionalProperties": false,
+    "properties": {
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     },
+     "details": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Details",
+      "type": "object"
+     }
+    },
+    "required": [
+     "code",
+     "message"
+    ],
+    "title": "ErrorDetail",
+    "type": "object"
+   }
+  },
+  "additionalProperties": false,
+  "properties": {
+   "error": {
+    "$ref": "#/$defs/ErrorDetail"
+   }
+  },
+  "required": [
+   "error"
+  ],
+  "title": "ErrorResponse",
+  "type": "object"
+ },
+ "GraphNode": {
+  "additionalProperties": false,
+  "properties": {
+   "work_id": {
+    "title": "Work Id",
+    "type": "string"
+   },
+   "deliverable": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Deliverable"
+   },
+   "owner_id": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Owner Id"
+   },
+   "team": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Team"
+   },
+   "status": {
+    "enum": [
+     "Open",
+     "Closed"
+    ],
+    "title": "Status",
+    "type": "string"
+   },
+   "due_date": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Due Date"
+   },
+   "visibility": {
+    "enum": [
+     "Internal",
+     "Confidential"
+    ],
+    "title": "Visibility",
+    "type": "string"
+   },
+   "restricted": {
+    "default": false,
+    "title": "Restricted",
+    "type": "boolean"
+   }
+  },
+  "required": [
+   "work_id",
+   "deliverable",
+   "owner_id",
+   "team",
+   "status",
+   "due_date",
+   "visibility"
+  ],
+  "title": "GraphNode",
+  "type": "object"
+ },
+ "GraphEdge": {
+  "additionalProperties": false,
+  "properties": {
+   "source": {
+    "title": "Source",
+    "type": "string"
+   },
+   "target": {
+    "title": "Target",
+    "type": "string"
+   }
+  },
+  "required": [
+   "source",
+   "target"
+  ],
+  "title": "GraphEdge",
+  "type": "object"
+ },
+ "ProgramGraph": {
+  "$defs": {
+   "GraphEdge": {
+    "additionalProperties": false,
+    "properties": {
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "target": {
+      "title": "Target",
+      "type": "string"
+     }
+    },
+    "required": [
+     "source",
+     "target"
+    ],
+    "title": "GraphEdge",
+    "type": "object"
+   },
+   "GraphNode": {
+    "additionalProperties": false,
+    "properties": {
+     "work_id": {
+      "title": "Work Id",
+      "type": "string"
+     },
+     "deliverable": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Deliverable"
+     },
+     "owner_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Owner Id"
+     },
+     "team": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Team"
+     },
+     "status": {
+      "enum": [
+       "Open",
+       "Closed"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "due_date": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due Date"
+     },
+     "visibility": {
+      "enum": [
+       "Internal",
+       "Confidential"
+      ],
+      "title": "Visibility",
+      "type": "string"
+     },
+     "restricted": {
+      "default": false,
+      "title": "Restricted",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "work_id",
+     "deliverable",
+     "owner_id",
+     "team",
+     "status",
+     "due_date",
+     "visibility"
+    ],
+    "title": "GraphNode",
+    "type": "object"
+   }
+  },
+  "additionalProperties": false,
+  "properties": {
+   "program_id": {
+    "title": "Program Id",
+    "type": "string"
+   },
+   "nodes": {
+    "items": {
+     "$ref": "#/$defs/GraphNode"
+    },
+    "title": "Nodes",
+    "type": "array"
+   },
+   "edges": {
+    "items": {
+     "$ref": "#/$defs/GraphEdge"
+    },
+    "title": "Edges",
+    "type": "array"
+   }
+  },
+  "required": [
+   "program_id",
+   "nodes",
+   "edges"
+  ],
+  "title": "ProgramGraph",
+  "type": "object"
+ },
+ "ProgramInfo": {
+  "additionalProperties": false,
+  "properties": {
+   "program_id": {
+    "title": "Program Id",
+    "type": "string"
+   },
+   "work_items": {
+    "title": "Work Items",
+    "type": "integer"
+   }
+  },
+  "required": [
+   "program_id",
+   "work_items"
+  ],
+  "title": "ProgramInfo",
+  "type": "object"
+ },
+ "OrgSummary": {
+  "$defs": {
+   "ProgramInfo": {
+    "additionalProperties": false,
+    "properties": {
+     "program_id": {
+      "title": "Program Id",
+      "type": "string"
+     },
+     "work_items": {
+      "title": "Work Items",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "program_id",
+     "work_items"
+    ],
+    "title": "ProgramInfo",
+    "type": "object"
+   }
+  },
+  "additionalProperties": false,
+  "properties": {
+   "employees": {
+    "title": "Employees",
+    "type": "integer"
+   },
+   "work_items": {
+    "title": "Work Items",
+    "type": "integer"
+   },
+   "dependencies": {
+    "title": "Dependencies",
+    "type": "integer"
+   },
+   "decisions": {
+    "title": "Decisions",
+    "type": "integer"
+   },
+   "teams": {
+    "items": {
+     "type": "string"
+    },
+    "title": "Teams",
+    "type": "array"
+   },
+   "programs": {
+    "items": {
+     "$ref": "#/$defs/ProgramInfo"
+    },
+    "title": "Programs",
+    "type": "array"
+   }
+  },
+  "required": [
+   "employees",
+   "work_items",
+   "dependencies",
+   "decisions",
+   "teams",
+   "programs"
+  ],
+  "title": "OrgSummary",
+  "type": "object"
+ },
+ "ExplainResponse": {
+  "additionalProperties": false,
+  "properties": {
+   "text": {
+    "title": "Text",
+    "type": "string"
+   },
+   "source": {
+    "enum": [
+     "llm",
+     "template"
+    ],
+    "title": "Source",
+    "type": "string"
+   }
+  },
+  "required": [
+   "text",
+   "source"
+  ],
+  "title": "ExplainResponse",
+  "type": "object"
+ },
+ "ResolveRequest": {
+  "additionalProperties": false,
+  "properties": {
+   "resolution": {
+    "enum": [
+     "withdraw",
+     "compensated"
+    ],
+    "title": "Resolution",
+    "type": "string"
+   },
+   "note": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Note"
+   }
+  },
+  "required": [
+   "resolution"
+  ],
+  "title": "ResolveRequest",
+  "type": "object"
+ },
+ "ReplayRequest": {
+  "additionalProperties": false,
+  "properties": {
+   "split": {
+    "default": "all",
+    "enum": [
+     "dev",
+     "holdout",
+     "all"
+    ],
+    "title": "Split",
+    "type": "string"
+   }
+  },
+  "title": "ReplayRequest",
+  "type": "object"
+ }
+}

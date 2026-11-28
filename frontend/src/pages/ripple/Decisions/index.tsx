@@ -2,9 +2,9 @@ import React, { useState, useMemo, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { useRippleToast } from '@/context/toast'
-import { demoCurrentUser } from '@/data/demo'
+import { useRippleStore } from '@/context/rippleStore'
+import { useRippleSettings } from '@/context/settings'
 import {
-  initialDecisions,
   DECISION_OWNERS,
   type DecisionRecord,
   type DecisionStatus,
@@ -52,8 +52,10 @@ const Decisions: React.FC = () => {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const toast = useRippleToast()
+  const { decisions, createDecision, updateDecision, transitionDecisionStatus: storeTransitionStatus } = useRippleStore()
+  const { settings } = useRippleSettings()
+  const currentUser = settings.profile
 
-  const [decisions, setDecisions] = useState<DecisionRecord[]>(initialDecisions)
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS)
   const [sortKey, setSortKey] = useState<DecisionSortKey>('createdDate')
   const [sortAsc, setSortAsc] = useState(false)
@@ -166,33 +168,28 @@ const Decisions: React.FC = () => {
     const estimatedStakeholders = Math.max(12, values.affectedTeams.length * 18)
 
     if (editingDecision) {
-      setDecisions((prev) =>
-        prev.map((d) => {
-          if (d.id !== editingDecision.id) return d
-          const nextTimeline = [
-            ...d.timeline,
-            {
-              id: `tl-${Date.now()}`,
-              action:
-                targetStatus === 'pending_approval'
-                  ? 'Draft updated & submitted for approval'
-                  : 'Draft updated',
-              actor: demoCurrentUser.name,
-              actorRole: demoCurrentUser.role,
-              timestamp: nowIso,
-              statusAfter: targetStatus,
-            },
-          ]
-          return {
-            ...d,
-            ...values,
-            ownerRole,
-            status: targetStatus,
-            stakeholderCount: estimatedStakeholders,
-            timeline: nextTimeline,
-          }
-        })
-      )
+      const nextTimeline = [
+        ...editingDecision.timeline,
+        {
+          id: `tl-${Date.now()}`,
+          action:
+            targetStatus === 'pending_approval'
+              ? 'Draft updated & submitted for approval'
+              : 'Draft updated',
+          actor: currentUser.name,
+          actorRole: currentUser.jobTitle || currentUser.role,
+          timestamp: nowIso,
+          statusAfter: targetStatus,
+        },
+      ]
+      updateDecision({
+        ...editingDecision,
+        ...values,
+        ownerRole,
+        status: targetStatus,
+        stakeholderCount: estimatedStakeholders,
+        timeline: nextTimeline,
+      })
       toast.success(
         targetStatus === 'pending_approval' ? 'Submitted for approval' : 'Draft updated',
         `${editingDecision.id} · ${values.title}`
@@ -213,14 +210,14 @@ const Decisions: React.FC = () => {
               targetStatus === 'pending_approval'
                 ? 'Decision created & submitted for approval'
                 : 'Decision created as draft',
-            actor: demoCurrentUser.name,
-            actorRole: demoCurrentUser.role,
+            actor: currentUser.name,
+            actorRole: currentUser.jobTitle || currentUser.role,
             timestamp: nowIso,
             statusAfter: targetStatus,
           },
         ],
       }
-      setDecisions((prev) => [newRecord, ...prev])
+      createDecision(newRecord)
       toast.success(
         targetStatus === 'pending_approval' ? 'Submitted for approval' : 'Draft created',
         `${newId} · ${values.title}`
@@ -234,31 +231,10 @@ const Decisions: React.FC = () => {
   const transitionDecisionStatus = (
     decision: DecisionRecord,
     nextStatus: DecisionStatus,
-    actionLabel: string,
+    _actionLabel: string,
     note?: string
   ) => {
-    const nowIso = new Date().toISOString()
-    setDecisions((prev) =>
-      prev.map((d) => {
-        if (d.id !== decision.id) return d
-        return {
-          ...d,
-          status: nextStatus,
-          timeline: [
-            ...d.timeline,
-            {
-              id: `tl-${Date.now()}`,
-              action: actionLabel,
-              actor: demoCurrentUser.name,
-              actorRole: demoCurrentUser.role,
-              timestamp: nowIso,
-              note,
-              statusAfter: nextStatus,
-            },
-          ],
-        }
-      })
-    )
+    storeTransitionStatus(decision.id, nextStatus, currentUser.name, currentUser.jobTitle || currentUser.role, note)
   }
 
   const requestConfirm = (type: PendingConfirm['type'], decision: DecisionRecord) => {

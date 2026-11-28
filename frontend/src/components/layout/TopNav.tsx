@@ -14,7 +14,7 @@ import {
 import { useLayout } from '@/context/layout'
 import { useRippleToast } from '@/context/toast'
 import { useRippleSettings } from '@/context/settings'
-import { demoUnreadCount } from '@/data/demo'
+import { useRippleStore } from '@/context/rippleStore'
 import { cn } from '@/lib/cn'
 
 const PAGE_TITLES: Record<string, { title: string; breadcrumb: string[] }> = {
@@ -36,7 +36,9 @@ export const TopNav: React.FC = () => {
     useLayout()
   const { info } = useRippleToast()
   const { settings } = useRippleSettings()
+  const { notifications } = useRippleStore()
   const currentUser = settings.profile
+  const unreadCount = notifications.filter((n) => !n.read).length
 
   const pageInfo = PAGE_TITLES[location.pathname] ?? { title: 'RIPPLE', breadcrumb: ['RIPPLE'] }
   const dropdownRef = useRef<HTMLDivElement>(null)
@@ -125,10 +127,10 @@ export const TopNav: React.FC = () => {
         <button
           onClick={() => setNotificationPanelOpen(true)}
           className="relative p-2 rounded-lg text-ws-500 hover:text-ws-700 hover:bg-ws-100 transition-colors"
-          aria-label={`Notifications (${demoUnreadCount} unread)`}
+          aria-label={`Notifications (${unreadCount} unread)`}
         >
           <Bell size={18} />
-          {demoUnreadCount > 0 && (
+          {unreadCount > 0 && (
             <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-brand-500 rounded-full ring-2 ring-white" />
           )}
         </button>
