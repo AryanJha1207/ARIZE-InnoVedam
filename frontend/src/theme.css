@@ -1,0 +1,191 @@
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+@import "tailwindcss";
+@import "./styles/ripple.css";
+
+@layer base {
+  :root {
+    --canvas: #F7F7F5;
+    --surface: #FFFFFF;
+    --ink: #111113;
+    --ink-muted: #6B6B70;
+    --ink-faint: #9A9AA0;
+    --border: #E6E6E3;
+
+    /* Single accent: cobalt */
+    --accent: #1F4FD8;
+    --accent-hover: #1A43B8;
+    --accent-subtle: #EEF2FF;
+
+    /* Status colors: fg / bg / dot */
+    /* Draft: slate */
+    --status-draft-fg: #475569;
+    --status-draft-bg: #F1F5F9;
+    --status-draft-dot: #64748B;
+
+    /* Approved: green */
+    --status-approved-fg: #15653A;
+    --status-approved-bg: #EAF7EE;
+    --status-approved-dot: #1A7F4B;
+
+    /* Reversed: slate-rose */
+    --status-reversed-fg: #881337;
+    --status-reversed-bg: #FFE4E6;
+    --status-reversed-dot: #BE123C;
+
+    /* Revised: slate-purple/blue */
+    --status-revised-fg: #3730A3;
+    --status-revised-bg: #EEF2FF;
+    --status-revised-dot: #4F46E5;
+
+    /* ActionStatus */
+    /* Pending: amber */
+    --status-pending-fg: #854D0E;
+    --status-pending-bg: #FEF9C3;
+    --status-pending-dot: #D97706;
+
+    /* Acknowledged: blue */
+    --status-acknowledged-fg: #1E40AF;
+    --status-acknowledged-bg: #EFF6FF;
+    --status-acknowledged-dot: #2563EB;
+
+    /* InProgress: cobalt */
+    --status-inprogress-fg: #1F4FD8;
+    --status-inprogress-bg: #EEF2FF;
+    --status-inprogress-dot: #1F4FD8;
+
+    /* Completed: green */
+    --status-completed-fg: #15653A;
+    --status-completed-bg: #EAF7EE;
+    --status-completed-dot: #1A7F4B;
+
+    /* Blocked: red */
+    --status-blocked-fg: #991B1B;
+    --status-blocked-bg: #FEE2E2;
+    --status-blocked-dot: #DC2626;
+
+    /* Withdrawn: grey */
+    --status-withdrawn-fg: #6B7280;
+    --status-withdrawn-bg: #F3F4F6;
+    --status-withdrawn-dot: #9CA3AF;
+
+    /* ReviewRequired: orange */
+    --status-review-fg: #9A3412;
+    --status-review-bg: #FFEDD5;
+    --status-review-dot: #EA580C;
+
+    /* Confidential monochrome styling */
+    --confidential-fg: #111113;
+    --confidential-bg: #F3F3F2;
+    --confidential-border: #D1D1CE;
+
+    /* Radii tokens (never larger than 12px) */
+    --radius-control: 6px;
+    --radius-card: 8px;
+    --radius-dialog: 12px;
+
+    /* Shadow (popovers/dialogs only) */
+    --shadow-popover: 0 4px 16px -2px rgba(17, 17, 19, 0.08), 0 2px 6px -1px rgba(17, 17, 19, 0.04);
+    --shadow-dialog: 0 12px 32px -4px rgba(17, 17, 19, 0.12), 0 4px 12px -2px rgba(17, 17, 19, 0.06);
+
+    /* Transitions & easings */
+    --ease-in-out: cubic-bezier(0.2, 0, 0, 1);
+    --ease-out: cubic-bezier(0.2, 0, 0, 1);
+    --ease-in: cubic-bezier(0.4, 0, 1, 1);
+    --duration-fast: 80ms;
+    --duration-normal: 120ms;
+    --duration-dialog: 180ms;
+    --duration-page: 200ms;
+  }
+
+  body {
+    font-family: 'Geist Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--ink);
+    background-color: var(--canvas);
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+@theme {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-faint: var(--ink-faint);
+  --color-border: var(--border);
+
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-subtle: var(--accent-subtle);
+
+  --radius-sm: var(--radius-control);
+  --radius-md: var(--radius-card);
+  --radius-lg: var(--radius-dialog);
+
+  --font-sans: 'Geist Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'Geist Mono Variable', monospace;
+}
+
+/* Utilities */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.id {
+  font-family: 'Geist Mono Variable', monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* Subtle diagonal-hatch fill for redacted values */
+.hatch {
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgba(17, 17, 19, 0.06),
+    rgba(17, 17, 19, 0.06) 1px,
+    transparent 1px,
+    transparent 6px
+  );
+}
+
+.hatch-subtle {
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgba(17, 17, 19, 0.04),
+    rgba(17, 17, 19, 0.04) 1px,
+    transparent 1px,
+    transparent 5px
+  );
+}
+
+/* Hairline border */
+.hairline {
+  border: 1px solid var(--border);
+}
+
+/* Accessibility: focus ring */
+.focus-ring {
+  outline: none;
+}
+.focus-ring:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+    transform: none !important;
+  }
+}

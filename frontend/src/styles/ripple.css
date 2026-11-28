@@ -1,0 +1,206 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   RIPPLE  –  Enterprise Decision Intelligence Platform
+   Premium Design System  v1.0
+   ───────────────────────────────────────────────────────────────────────── */
+
+@import "@fontsource-variable/inter";
+
+/* ── Font application ── */
+.ripple-shell {
+  font-family: "InterVariable", "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* ── Design Tokens ── */
+@theme {
+  /* Navy Sidebar Palette */
+  --color-navy-950: #030712;
+  --color-navy-900: #0f172a;
+  --color-navy-850: #131c2e;
+  --color-navy-800: #1e293b;
+  --color-navy-750: #243044;
+  --color-navy-700: #2d3f57;
+  --color-navy-600: #3b5069;
+  --color-navy-500: #4f697f;
+  --color-navy-400: #698599;
+  --color-navy-300: #8ba4b6;
+  --color-navy-200: #b4c6d4;
+  --color-navy-100: #d5e3ec;
+  --color-navy-50:  #edf4f8;
+
+  /* Workspace Surface */
+  --color-ws-50:  #f8fafc;
+  --color-ws-100: #f1f5f9;
+  --color-ws-200: #e2e8f0;
+  --color-ws-300: #cbd5e1;
+  --color-ws-400: #94a3b8;
+  --color-ws-500: #64748b;
+  --color-ws-600: #475569;
+  --color-ws-700: #334155;
+  --color-ws-800: #1e293b;
+  --color-ws-900: #0f172a;
+
+  /* Blue Accent */
+  --color-brand-50:  #eff6ff;
+  --color-brand-100: #dbeafe;
+  --color-brand-200: #bfdbfe;
+  --color-brand-300: #93c5fd;
+  --color-brand-400: #60a5fa;
+  --color-brand-500: #3b82f6;
+  --color-brand-600: #2563eb;
+  --color-brand-700: #1d4ed8;
+  --color-brand-800: #1e40af;
+  --color-brand-900: #1e3a8a;
+
+  /* Violet Accent */
+  --color-violet-50:  #f5f3ff;
+  --color-violet-100: #ede9fe;
+  --color-violet-200: #ddd6fe;
+  --color-violet-300: #c4b5fd;
+  --color-violet-400: #a78bfa;
+  --color-violet-500: #8b5cf6;
+  --color-violet-600: #7c3aed;
+  --color-violet-700: #6d28d9;
+  --color-violet-800: #5b21b6;
+  --color-violet-900: #4c1d95;
+
+  /* Status */
+  --color-success-50:  #f0fdf4;
+  --color-success-100: #dcfce7;
+  --color-success-500: #22c55e;
+  --color-success-600: #16a34a;
+  --color-success-700: #15803d;
+
+  --color-warning-50:  #fffbeb;
+  --color-warning-100: #fef3c7;
+  --color-warning-500: #f59e0b;
+  --color-warning-600: #d97706;
+  --color-warning-700: #b45309;
+
+  --color-danger-50:  #fef2f2;
+  --color-danger-100: #fee2e2;
+  --color-danger-500: #ef4444;
+  --color-danger-600: #dc2626;
+  --color-danger-700: #b91c1c;
+
+  --color-info-50:  #eff6ff;
+  --color-info-100: #dbeafe;
+  --color-info-500: #3b82f6;
+  --color-info-600: #2563eb;
+
+  /* Typography Scale */
+  --font-size-2xs: 0.625rem;   /* 10px */
+  --font-size-xs:  0.75rem;    /* 12px */
+  --font-size-sm:  0.875rem;   /* 14px */
+  --font-size-base: 1rem;      /* 16px */
+  --font-size-lg:  1.125rem;   /* 18px */
+  --font-size-xl:  1.25rem;    /* 20px */
+  --font-size-2xl: 1.5rem;     /* 24px */
+  --font-size-3xl: 1.875rem;   /* 30px */
+  --font-size-4xl: 2.25rem;    /* 36px */
+
+  /* Radius — prefixed rp- to avoid collision with legacy tokens */
+  --radius-rp-xs:  2px;
+  --radius-rp-sm:  4px;
+  --radius-rp-md:  6px;
+  --radius-rp-lg:  8px;
+  --radius-rp-xl:  12px;
+  --radius-rp-2xl: 16px;
+  --radius-rp-3xl: 24px;
+  --radius-rp-full: 9999px;
+
+  /* Shadows */
+  --shadow-xs:  0 1px 2px 0 rgb(0 0 0 / 0.04);
+  --shadow-sm:  0 1px 3px 0 rgb(0 0 0 / 0.07), 0 1px 2px -1px rgb(0 0 0 / 0.07);
+  --shadow-md:  0 4px 6px -1px rgb(0 0 0 / 0.07), 0 2px 4px -2px rgb(0 0 0 / 0.07);
+  --shadow-lg:  0 10px 15px -3px rgb(0 0 0 / 0.07), 0 4px 6px -4px rgb(0 0 0 / 0.07);
+  --shadow-xl:  0 20px 25px -5px rgb(0 0 0 / 0.09), 0 8px 10px -6px rgb(0 0 0 / 0.09);
+  --shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.18);
+
+  /* Transitions */
+  --ease-default: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-in:      cubic-bezier(0.4, 0, 1, 1);
+  --ease-out:     cubic-bezier(0, 0, 0.2, 1);
+  --ease-spring:  cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* ── Scrollbar styling ── */
+.ripple-shell ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.ripple-shell ::-webkit-scrollbar-track {
+  background: transparent;
+}
+.ripple-shell ::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+}
+.ripple-shell ::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* ── Focus ring ── */
+.ripple-shell *:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}
+
+/* ── Sidebar nav active indicator ── */
+.rp-nav-active {
+  position: relative;
+}
+.rp-nav-active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 60%;
+  background: #3b82f6;
+  border-radius: 0 2px 2px 0;
+}
+
+/* ── Gradient brand accent ── */
+.rp-brand-gradient {
+  background: linear-gradient(135deg, #3b82f6 0%, #7c3aed 100%);
+}
+
+/* ── Glass card effect for overlays ── */
+.rp-glass {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* ── Smooth sidebar transition ── */
+.rp-sidebar {
+  transition: width 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: width;
+}
+
+/* ── Overlay animation ── */
+@keyframes rp-slide-in-right {
+  from { transform: translateX(100%); opacity: 0; }
+  to   { transform: translateX(0);    opacity: 1; }
+}
+@keyframes rp-slide-in-left {
+  from { transform: translateX(-100%); opacity: 0; }
+  to   { transform: translateX(0);     opacity: 1; }
+}
+@keyframes rp-fade-in {
+  from { opacity: 0; transform: translateY(-8px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0)    scale(1); }
+}
+@keyframes rp-toast-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.95); }
+  to   { opacity: 1; transform: translateY(0)    scale(1); }
+}
+
+.rp-slide-in-right { animation: rp-slide-in-right 220ms cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+.rp-slide-in-left  { animation: rp-slide-in-left  220ms cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+.rp-fade-in        { animation: rp-fade-in         180ms cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+.rp-toast-in       { animation: rp-toast-in        220ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
