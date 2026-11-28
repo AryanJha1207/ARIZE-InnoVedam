@@ -13,14 +13,14 @@ const MetricCard: React.FC<{
   sub: string
   accent: string
 }> = ({ icon: Icon, label, value, sub, accent }) => (
-  <div className="bg-white rounded-xl border border-ws-100 p-4 shadow-xs flex items-start gap-3.5">
+  <div className="bg-white rounded-xl border border-ws-200 p-3.5 shadow-xs flex items-start gap-3">
     <div className={`p-2 rounded-lg shrink-0 ${accent}`}>
       <Icon className="w-4 h-4 text-current" />
     </div>
     <div className="min-w-0">
-      <p className="text-[11px] font-medium uppercase tracking-wide text-ws-500 truncate">{label}</p>
-      <p className="text-2xl font-bold text-ws-900 mt-0.5">{value}</p>
-      <p className="text-[11px] text-ws-400 mt-0.5 truncate">{sub}</p>
+      <p className="text-[10.5px] font-semibold uppercase tracking-wide text-ws-500 leading-tight">{label}</p>
+      <p className="text-2xl font-bold text-ws-900 mt-0.5 tabular-nums">{value}</p>
+      <p className="text-[11px] text-ws-400 mt-0.5 leading-tight">{sub}</p>
     </div>
   </div>
 )

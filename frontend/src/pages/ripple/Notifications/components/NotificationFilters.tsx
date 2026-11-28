@@ -63,12 +63,12 @@ export const NotificationFilters: React.FC<NotificationFiltersProps> = ({
   return (
     <div className="bg-white border border-ws-200 rounded-xl mb-5 shadow-xs overflow-hidden">
       {/* Category Tabs */}
-      <div className="px-4 pt-1 overflow-x-auto bg-ws-50/40">
+      <div className="px-4 pt-1 bg-ws-50/40">
         <Tabs
           tabs={tabs}
           activeKey={filters.category}
           onChange={(category) => onChange({ ...filters, category })}
-          className="border-b-0 min-w-max"
+          className="border-b-0 flex-wrap"
         />
       </div>
 

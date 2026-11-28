@@ -100,7 +100,7 @@ export const TopNav: React.FC = () => {
         >
           <Search size={14} />
           <span className="hidden md:inline text-ws-400">Search…</span>
-          <kbd className="hidden md:inline px-1.5 py-0.5 bg-ws-100 text-ws-400 text-[10px] font-mono rounded border border-ws-200">
+          <kbd className="hidden md:inline px-1.5 py-0.5 bg-ws-100 text-ws-500 text-[10px] font-mono rounded border border-ws-200">
             ⌘K
           </kbd>
         </button>

@@ -68,7 +68,7 @@ export const AuditFilters: React.FC<Props> = ({
 }) => (
   <div className="space-y-3">
     {/* Category Pills */}
-    <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+    <div className="flex flex-wrap items-center gap-1.5 pb-1">
       <button
         onClick={() => onCategoryFilter('all')}
         className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors shrink-0 ${

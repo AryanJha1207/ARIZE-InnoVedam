@@ -152,6 +152,13 @@
   outline-offset: 2px;
 }
 
+.ripple-shell select.appearance-none {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  background-image: none;
+}
+
 /* ── Sidebar nav active indicator ── */
 .rp-nav-active {
   position: relative;

@@ -59,7 +59,7 @@ export const AnimatedNumber: React.FC<{
     const startVal = 0
 
     const step = (now: number) => {
-      const elapsed = now - startTime
+      const elapsed = Math.max(0, now - startTime)
       const progress = Math.min(elapsed / duration, 1)
       // Ease out cubic
       const eased = 1 - Math.pow(1 - progress, 3)
