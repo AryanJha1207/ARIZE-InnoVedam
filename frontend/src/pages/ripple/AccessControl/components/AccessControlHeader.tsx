@@ -110,7 +110,7 @@ export const AccessControlHeader: React.FC<Props> = ({
       >
         <Eye className="w-4 h-4" />
         <span>Access Preview</span>
-        <span className="text-[10px] px-1.5 py-0.2 rounded bg-purple-50 text-purple-700 font-bold uppercase tracking-wider">
+        <span className="text-[10px] px-1.5 py-0.5 rounded bg-brand-50 text-brand-700 font-bold uppercase tracking-wider">
           Simulation
         </span>
       </button>

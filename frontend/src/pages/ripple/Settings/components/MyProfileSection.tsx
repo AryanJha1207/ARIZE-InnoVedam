@@ -99,7 +99,7 @@ export const MyProfileSection: React.FC = () => {
             <span className="font-mono text-[11px] font-semibold bg-white px-2 py-0.5 rounded border border-ws-200 text-ws-600">
               {profile.id}
             </span>
-            <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-purple-50 text-purple-700 px-2 py-0.5 rounded-full border border-purple-200">
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-brand-50 text-brand-700 px-2 py-0.5 rounded-full border border-brand-200">
               <Shield className="w-3 h-3" /> {profile.role}
             </span>
           </div>

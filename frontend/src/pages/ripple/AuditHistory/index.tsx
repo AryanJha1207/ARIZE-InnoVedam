@@ -112,7 +112,7 @@ const AuditHistory: React.FC = () => {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 flex flex-col gap-6">
       {/* Demonstration Banner */}
       <div className="bg-amber-50 border border-amber-200 text-amber-800 text-xs px-4 py-2.5 rounded-lg flex items-center justify-between">
         <div>

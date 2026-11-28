@@ -349,7 +349,7 @@ export const EmployeeProfileDrawer: React.FC<Props> = ({
                   <p className="text-[10px] text-ws-400 mt-1">1 week ago</p>
                 </div>
                 <div className="relative pt-2">
-                  <div className="absolute -left-[21px] top-3 w-2.5 h-2.5 rounded-full bg-purple-500 ring-4 ring-white" />
+                  <div className="absolute -left-[21px] top-3 w-2.5 h-2.5 rounded-full bg-brand-600 ring-4 ring-white" />
                   <p className="font-semibold text-ws-800">Onboarding checklist completed</p>
                   <p className="text-[11px] text-ws-500 mt-0.5">Hire record verified from {employee.hireDate}</p>
                   <p className="text-[10px] text-ws-400 mt-1">Hire date</p>

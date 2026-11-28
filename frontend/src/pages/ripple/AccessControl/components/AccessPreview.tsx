@@ -39,13 +39,13 @@ export const AccessPreview: React.FC<Props> = ({ users, roles }) => {
   return (
     <div className="space-y-5">
       {/* Simulation Banner Notice */}
-      <div className="p-4 bg-purple-50/70 border border-purple-200 rounded-xl flex items-start gap-3">
-        <Shield className="w-5 h-5 text-purple-600 mt-0.5 shrink-0" />
+      <div className="p-4 bg-brand-50/70 border border-brand-200 rounded-xl flex items-start gap-3">
+        <Shield className="w-5 h-5 text-brand-600 mt-0.5 shrink-0" />
         <div className="text-xs">
-          <p className="font-bold text-purple-900">
+          <p className="font-bold text-ws-900">
             Zero-Leakage Access & Visibility Simulator
           </p>
-          <p className="text-purple-700 mt-0.5 leading-relaxed">
+          <p className="text-ws-700 mt-0.5 leading-relaxed">
             Test and inspect exactly what information an employee can see when opening a decision or exploring its ripple graph. Redaction boundaries are evaluated based on the user's role grants, personal clearance level, and account standing.
           </p>
         </div>
@@ -113,7 +113,7 @@ export const AccessPreview: React.FC<Props> = ({ users, roles }) => {
             <option value="Confidential">Confidential (Need-to-Know)</option>
             <option value="Highly Confidential">Highly Confidential (Restricted)</option>
           </select>
-          <p className="mt-2 text-[11px] text-purple-700 font-semibold">
+          <p className="mt-2 text-[11px] text-brand-700 font-semibold">
             Active Testing Level: {activeLevel}
           </p>
         </div>
@@ -253,7 +253,7 @@ export const AccessPreview: React.FC<Props> = ({ users, roles }) => {
                   {evaluation.canViewIndirectImpacts ? (
                     <div className="space-y-1.5">
                       {selectedDecision.indirectConsequences.map((item, i) => (
-                        <div key={i} className="p-2.5 bg-purple-50/40 rounded-lg border border-purple-100 text-purple-900 font-medium">
+                        <div key={i} className="p-2.5 bg-brand-50/50 rounded-lg border border-brand-100 text-ws-900 font-medium">
                           {item}
                         </div>
                       ))}

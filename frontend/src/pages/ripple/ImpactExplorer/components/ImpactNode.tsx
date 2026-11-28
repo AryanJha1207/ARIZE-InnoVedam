@@ -37,14 +37,14 @@ export const ImpactFlowNode: React.FC<NodeProps> = ({ data }) => {
   return (
     <div
       className={cn(
-        'w-[225px] rounded-xl bg-white px-3.5 py-2.5 shadow-sm transition-all duration-150 cursor-pointer',
+        'w-[225px] rounded-xl bg-white px-3.5 py-2.5 shadow-xs transition-all duration-150 cursor-pointer hover:shadow-md',
         isDirect ? 'border-2 border-solid' : 'border-2 border-dashed',
         nodeData.isReversedScenario
           ? 'border-ws-300 bg-ws-50/70'
           : isDirect
           ? 'border-brand-300'
           : 'border-violet-300',
-        nodeData.isSelected && 'ring-2 ring-brand-600 ring-offset-2 border-brand-600 shadow-lg',
+        nodeData.isSelected && 'rp-node-glow border-brand-600',
         !nodeData.isSelected && nodeData.isConnected && 'border-brand-500 shadow-md',
         nodeData.isDimmed && 'opacity-35'
       )}

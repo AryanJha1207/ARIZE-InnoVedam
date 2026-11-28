@@ -4,6 +4,7 @@ import {
   RotateCcw, Heart, TrendingUp, TrendingDown, Minus,
 } from 'lucide-react'
 import { Card } from '@/components/ui/Card'
+import { AnimatedNumber } from '@/components/ui/Motion'
 import type { DashboardMetrics } from '../data'
 import { cn } from '@/lib/cn'
 
@@ -40,25 +41,27 @@ const MetricCard: React.FC<MetricCardProps> = ({
     : 'text-danger-600'
 
   return (
-    <Card padding="md" className="flex flex-col gap-3 hover:shadow-md transition-shadow">
+    <Card padding="md" className="h-full flex flex-col justify-between gap-3 hover:shadow-md transition-shadow">
       <div className="flex items-start justify-between">
         <div className={cn('w-9 h-9 rounded-xl flex items-center justify-center shrink-0', a.bg)}>
           <span className={a.icon}>{icon}</span>
         </div>
-        <div className={cn('flex items-center gap-1 text-xs font-medium', trendColor)}>
+        <div className={cn('flex items-center gap-1 text-xs font-medium tabular-nums', trendColor)}>
           <TrendIcon size={12} />
           <span>{isPositive ? '+' : ''}{trend}%</span>
         </div>
       </div>
 
       <div>
-        <div className="text-2xl font-bold text-ws-900 tracking-tight">{value}</div>
+        <div className="text-2xl font-bold text-ws-900 tracking-tight tabular-nums">
+          <AnimatedNumber value={value} />
+        </div>
         <div className="text-xs font-medium text-ws-500 mt-0.5">{label}</div>
       </div>
 
       {extra && <div>{extra}</div>}
 
-      <div className="text-xs text-ws-400 flex items-center gap-1 pt-1 border-t border-ws-100">
+      <div className="text-xs text-ws-400 flex items-center gap-1 pt-2 border-t border-ws-100">
         <span>{trendLabel}</span>
       </div>
     </Card>

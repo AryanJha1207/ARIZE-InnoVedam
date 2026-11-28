@@ -142,13 +142,13 @@ const AccessControl: React.FC = () => {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 flex flex-col gap-6">
       {/* Demonstration Banner */}
-      <div className="bg-purple-50 border border-purple-200 text-purple-900 text-xs px-4 py-2.5 rounded-lg flex items-center justify-between">
+      <div className="bg-brand-50 border border-brand-200 text-ws-800 text-xs px-4 py-2.5 rounded-lg flex items-center justify-between gap-3">
         <div>
-          <span className="font-semibold">Demonstration Environment</span> — Role-based permission controls and confidentiality boundary simulation. Frontend governance state; not actual server authentication.
+          <span className="font-semibold text-brand-700">Demonstration Environment</span> — Role-based permission controls and confidentiality boundary simulation. Frontend governance state; not actual server authentication.
         </div>
-        <span className="font-mono text-[11px] text-purple-700 font-medium">RBAC Security Engine</span>
+        <span className="font-mono text-[11px] text-brand-700 font-medium shrink-0">RBAC Security Engine</span>
       </div>
 
       {/* Page Header */}

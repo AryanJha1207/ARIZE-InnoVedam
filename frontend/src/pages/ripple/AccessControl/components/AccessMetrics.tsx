@@ -56,7 +56,7 @@ export const AccessMetrics: React.FC<Props> = ({ users, roles, policies }) => {
         label="Confidential Policies"
         value={confidentialPolicies}
         sub="strict zero-leakage rules"
-        accent="bg-purple-50 text-purple-600"
+        accent="bg-brand-50 text-brand-600"
       />
       <MetricCard
         icon={AlertTriangle}

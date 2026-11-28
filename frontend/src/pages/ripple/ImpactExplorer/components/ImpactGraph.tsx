@@ -119,12 +119,12 @@ const ImpactGraphInner: React.FC<ImpactGraphInnerProps> = ({
         const isDimmed = selectedNodeId ? !connectedEdgeIds.has(e.id) : false
         const isDirect = e.impactType === 'direct'
         const stroke = isReversedScenario
-          ? '#94a3b8'
+          ? '#78909C'
           : isHighlighted
-          ? '#2563eb'
+          ? '#0D5B52'
           : isDirect
-          ? '#3b82f6'
-          : '#8b5cf6'
+          ? '#147368'
+          : '#477CA5'
 
         return {
           id: e.id,
@@ -138,7 +138,7 @@ const ImpactGraphInner: React.FC<ImpactGraphInnerProps> = ({
             strokeDasharray: isDirect ? undefined : '5 4',
             opacity: isDimmed ? 0.2 : 1,
           },
-          labelStyle: { fontSize: 10, fill: '#64748b', fontWeight: 600 },
+          labelStyle: { fontSize: 10, fill: '#526477', fontWeight: 600 },
           markerEnd: {
             type: MarkerType.ArrowClosed,
             color: stroke,

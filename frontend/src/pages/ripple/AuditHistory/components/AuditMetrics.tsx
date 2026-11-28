@@ -55,7 +55,7 @@ export const AuditMetrics: React.FC<Props> = ({ events }) => {
         label="Access Changes"
         value={accessChanges}
         sub="RBAC & confidentiality"
-        accent="bg-purple-50 text-purple-600"
+        accent="bg-brand-50 text-brand-600"
       />
       <MetricCard
         icon={RotateCcw}

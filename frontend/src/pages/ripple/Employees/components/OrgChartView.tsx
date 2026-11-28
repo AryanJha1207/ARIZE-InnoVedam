@@ -125,7 +125,7 @@ export const OrgChartView: React.FC<Props> = ({
                                     <p className="text-[10px] text-ws-400">{team.leaderRole}</p>
                                   </div>
                                 </div>
-                                <span className="text-[9px] font-semibold text-purple-700 bg-purple-50 px-1.5 py-0.2 rounded border border-purple-200">
+                                <span className="text-[9px] font-semibold text-brand-700 bg-brand-50 px-1.5 py-0.5 rounded border border-brand-200">
                                   Leader
                                 </span>
                               </div>

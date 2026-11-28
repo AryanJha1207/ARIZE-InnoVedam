@@ -55,7 +55,7 @@ export const OverviewMetrics: React.FC<Props> = ({ employees, teams }) => {
         label="Team Leaders"
         value={teamLeaders}
         sub="executive & team leads"
-        accent="bg-purple-50 text-purple-600"
+        accent="bg-brand-50 text-brand-600"
       />
       <MetricCard
         icon={ShieldCheck}

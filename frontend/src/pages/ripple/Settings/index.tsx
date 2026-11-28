@@ -68,7 +68,7 @@ const Settings: React.FC = () => {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 flex flex-col gap-6">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div>

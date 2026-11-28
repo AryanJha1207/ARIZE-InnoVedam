@@ -153,11 +153,11 @@ export const TeamDetailDrawer: React.FC<Props> = ({
           {activeTab === 'members' && (
             <div className="space-y-4">
               {/* Leader Callout */}
-              <div className="p-3.5 rounded-xl border border-purple-200 bg-purple-50/50 flex items-center justify-between">
+              <div className="p-3.5 rounded-xl border border-brand-200 bg-brand-50/50 flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <Avatar name={team.leaderName} size="md" />
                   <div>
-                    <span className="text-[10px] font-semibold text-purple-700 uppercase tracking-wide">
+                    <span className="text-[10px] font-semibold text-brand-700 uppercase tracking-wide">
                       Designated Team Leader
                     </span>
                     <p className="text-xs font-bold text-ws-900">{team.leaderName}</p>
@@ -211,7 +211,7 @@ export const TeamDetailDrawer: React.FC<Props> = ({
                             </p>
                             <span className="font-mono text-[10px] text-ws-400">{member.id}</span>
                             {member.id === team.leaderId && (
-                              <span className="text-[9px] bg-purple-50 text-purple-700 font-semibold px-1.5 py-0.2 rounded border border-purple-200">
+                              <span className="text-[9px] bg-brand-50 text-brand-700 font-semibold px-1.5 py-0.5 rounded border border-brand-200">
                                 Leader
                               </span>
                             )}

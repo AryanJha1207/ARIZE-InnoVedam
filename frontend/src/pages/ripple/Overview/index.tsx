@@ -66,11 +66,11 @@ const Overview: React.FC = () => {
       rejected: decisions.filter((d) => d.status === 'rejected').length,
     }
     return [
-      { name: 'Approved', value: counts.approved, color: '#22c55e' },
-      { name: 'Pending Approval', value: counts.pending, color: '#f59e0b' },
-      { name: 'Draft', value: counts.draft, color: '#94a3b8' },
-      { name: 'Reversed', value: counts.reversed, color: '#ef4444' },
-      { name: 'Rejected', value: counts.rejected, color: '#64748b' },
+      { name: 'Approved', value: counts.approved, color: '#0D5B52' },
+      { name: 'Pending Approval', value: counts.pending, color: '#B7791F' },
+      { name: 'Draft', value: counts.draft, color: '#78909C' },
+      { name: 'Reversed', value: counts.reversed, color: '#C34F55' },
+      { name: 'Rejected', value: counts.rejected, color: '#526477' },
     ].filter((s) => s.value > 0)
   }, [decisions])
 
@@ -125,7 +125,7 @@ const Overview: React.FC = () => {
   }, [toast])
 
   return (
-    <div className="max-w-[1440px] mx-auto px-6 py-6">
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6">
       {/* ── Header ─────────────────────────────────────── */}
       <DashboardHeader
         dateRange={dateRange}

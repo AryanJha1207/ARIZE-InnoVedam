@@ -74,10 +74,10 @@ export const CATEGORY_STYLES: Record<
   { label: string; badgeClass: string; borderClass: string }
 > = {
   Decisions:          { label: 'Decisions',          badgeClass: 'bg-brand-50 text-brand-700 border-brand-200',    borderClass: 'border-l-brand-600' },
-  'Impact Analysis':  { label: 'Impact Analysis',   badgeClass: 'bg-purple-50 text-purple-700 border-purple-200',  borderClass: 'border-l-purple-600' },
+  'Impact Analysis':  { label: 'Impact Analysis',   badgeClass: 'bg-brand-50 text-brand-700 border-brand-200',     borderClass: 'border-l-brand-600' },
   Notifications:      { label: 'Notifications',      badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',        borderClass: 'border-l-blue-600' },
   Tasks:              { label: 'Tasks',              badgeClass: 'bg-teal-50 text-teal-700 border-teal-200',        borderClass: 'border-l-teal-600' },
-  'Employees & Teams':{ label: 'Employees & Teams',  badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200',  borderClass: 'border-l-indigo-600' },
+  'Employees & Teams':{ label: 'Employees & Teams',  badgeClass: 'bg-info-50 text-info-600 border-info-100',        borderClass: 'border-l-info-600' },
   'Access Control':   { label: 'Access Control',     badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',    borderClass: 'border-l-amber-600' },
   Confidentiality:    { label: 'Confidentiality',    badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',        borderClass: 'border-l-rose-600' },
   'System Activity':  { label: 'System Activity',    badgeClass: 'bg-ws-100 text-ws-700 border-ws-200',            borderClass: 'border-l-ws-500' },

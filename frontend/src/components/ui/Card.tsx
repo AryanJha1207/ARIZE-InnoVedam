@@ -26,11 +26,11 @@ export const Card: React.FC<CardProps> = ({
   <div
     onClick={onClick}
     className={cn(
-      'rounded-xl border',
-      variant === 'default' && 'bg-white border-ws-200 shadow-sm',
+      'rounded-xl border transition-all duration-150',
+      variant === 'default' && 'bg-white border-ws-200 shadow-xs hover:shadow-sm',
       variant === 'muted' && 'bg-ws-50 border-ws-200',
       variant === 'flat' && 'bg-white border-ws-100',
-      onClick && 'cursor-pointer hover:border-ws-300 transition-colors',
+      onClick && 'cursor-pointer hover:border-ws-300 hover:shadow-sm',
       paddingMap[padding],
       className
     )}

@@ -63,7 +63,7 @@ export const RolesManager: React.FC<Props> = ({
                       System
                     </span>
                   ) : (
-                    <span className="text-[9px] font-semibold bg-purple-50 text-purple-700 px-1.5 py-0.2 rounded border border-purple-200">
+                    <span className="text-[9px] font-semibold bg-brand-50 text-brand-700 px-1.5 py-0.5 rounded border border-brand-200">
                       Custom
                     </span>
                   )}

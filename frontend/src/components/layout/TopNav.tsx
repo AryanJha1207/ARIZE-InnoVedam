@@ -56,8 +56,8 @@ export const TopNav: React.FC = () => {
 
   return (
     <header
-      className="h-16 flex items-center px-6 gap-4 bg-white border-b border-ws-200 shrink-0"
-      style={{ boxShadow: '0 1px 3px 0 rgb(0 0 0 / 0.04)' }}
+      className="h-16 flex items-center px-4 sm:px-6 gap-4 bg-white border-b border-ws-200 shrink-0"
+      style={{ boxShadow: '0 1px 2px 0 rgb(20 44 58 / 0.04)' }}
     >
       {/* Mobile hamburger */}
       <button

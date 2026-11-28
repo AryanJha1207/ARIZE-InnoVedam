@@ -177,7 +177,7 @@ const ImpactExplorer: React.FC = () => {
   }
 
   return (
-    <div className="max-w-[1440px] mx-auto px-6 py-6">
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6">
       {unapprovedRequested && (
         <div className="mb-4 rounded-xl bg-brand-50 border border-brand-200 px-4 py-3 flex items-start gap-2.5 text-xs text-brand-800">
           <Info size={15} className="text-brand-600 shrink-0 mt-0.5" />

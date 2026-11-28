@@ -210,8 +210,8 @@ const NavItems: React.FC<{ items: NavItem[]; collapsed: boolean }> = ({ items, c
         return (
           <React.Fragment key={item.to}>
             {showLabel && (
-              <div className="px-3 pt-4 pb-1">
-                <span className="text-navy-600 text-[10px] font-semibold uppercase tracking-widest">
+              <div className="px-3 pt-4 pb-1.5">
+                <span className="text-navy-400 text-[10px] font-semibold uppercase tracking-widest">
                   {GROUP_LABELS[item.group ?? '']}
                 </span>
               </div>
@@ -221,24 +221,24 @@ const NavItems: React.FC<{ items: NavItem[]; collapsed: boolean }> = ({ items, c
               to={item.to}
               title={collapsed ? item.label : undefined}
               className={cn(
-                'flex items-center rounded-lg transition-all duration-150 group relative',
-                collapsed ? 'justify-center p-2.5' : 'gap-3 px-3 py-2.5',
+                'flex items-center h-10 rounded-lg transition-all duration-150 group relative',
+                collapsed ? 'justify-center px-0' : 'gap-3 px-3',
                 isActive
-                  ? 'rp-nav-active bg-brand-600/10 text-brand-400'
-                  : 'text-navy-400 hover:text-white hover:bg-navy-800/60',
+                  ? 'rp-nav-active bg-brand-600/20 text-white'
+                  : 'text-navy-300 hover:text-white hover:bg-navy-800/70',
               )}
               aria-current={isActive ? 'page' : undefined}
             >
               <item.icon
                 size={18}
                 className={cn(
-                  'shrink-0 transition-colors',
-                  isActive ? 'text-brand-400' : 'text-navy-500 group-hover:text-white',
+                  'shrink-0 transition-transform duration-150 group-hover:scale-105',
+                  isActive ? 'text-brand-300' : 'text-navy-400 group-hover:text-white',
                 )}
               />
 
               {!collapsed && (
-                <span className={cn('text-[13.5px] font-medium flex-1 truncate', isActive && 'font-semibold')}>
+                <span className={cn('text-[13.5px] font-medium flex-1 truncate', isActive && 'font-semibold text-white')}>
                   {item.label}
                 </span>
               )}
@@ -247,10 +247,10 @@ const NavItems: React.FC<{ items: NavItem[]; collapsed: boolean }> = ({ items, c
               {item.badge !== undefined && item.badge > 0 && (
                 <span
                   className={cn(
-                    'rounded-full text-[10px] font-bold leading-none flex items-center justify-center',
+                    'rounded-full text-[10px] font-bold leading-none flex items-center justify-center tabular-nums',
                     collapsed
                       ? 'absolute top-1.5 right-1.5 w-4 h-4 bg-brand-500 text-white'
-                      : 'w-5 h-5 bg-brand-500/20 text-brand-400 shrink-0',
+                      : 'min-w-[20px] h-5 px-1.5 bg-brand-600/30 text-brand-200 shrink-0',
                   )}
                 >
                   {item.badge > 99 ? '99+' : item.badge}

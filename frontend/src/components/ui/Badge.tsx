@@ -33,8 +33,8 @@ const dotColors: Record<BadgeVariant, string> = {
 }
 
 const sizeStyles: Record<BadgeSize, string> = {
-  sm: 'text-[11px] px-1.5 py-0.5 gap-1',
-  md: 'text-xs px-2 py-0.5 gap-1.5',
+  sm: 'h-5 text-[11px] leading-none px-2 gap-1',
+  md: 'h-6 text-xs leading-none px-2.5 gap-1.5',
 }
 
 export const Badge: React.FC<BadgeProps> = ({

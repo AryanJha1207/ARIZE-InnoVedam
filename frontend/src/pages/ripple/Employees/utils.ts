@@ -111,7 +111,7 @@ export const ROLE_CONFIG: Record<
   EmployeeRecord['role'],
   { label: string; badgeClass: string }
 > = {
-  Executive:  { label: 'Executive',  badgeClass: 'bg-purple-50 text-purple-700 border-purple-200' },
+  Executive:  { label: 'Executive',  badgeClass: 'bg-brand-50 text-brand-700 border-brand-200' },
   Manager:    { label: 'Manager',    badgeClass: 'bg-brand-50 text-brand-700 border-brand-200' },
   Lead:       { label: 'Lead',       badgeClass: 'bg-blue-50 text-blue-700 border-blue-200' },
   Specialist: { label: 'Specialist', badgeClass: 'bg-teal-50 text-teal-700 border-teal-200' },

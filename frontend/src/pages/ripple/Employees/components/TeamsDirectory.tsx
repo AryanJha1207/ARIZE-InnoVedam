@@ -153,7 +153,7 @@ export const TeamsDirectory: React.FC<Props> = ({
                         <p className="text-[10px] text-ws-400">{team.leaderRole}</p>
                       </div>
                     </div>
-                    <span className="text-[10px] font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-200">
+                    <span className="text-[10px] font-semibold text-brand-700 bg-brand-50 px-2 py-0.5 rounded border border-brand-200">
                       Team Leader
                     </span>
                   </div>
