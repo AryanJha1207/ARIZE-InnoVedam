@@ -1,0 +1,266 @@
+import React from 'react'
+import { NavLink, useLocation } from 'react-router'
+import {
+  LayoutDashboard,
+  FileCog,
+  Network,
+  Bell,
+  ListChecks,
+  Users,
+  ShieldCheck,
+  ClipboardList,
+  Settings2,
+  ChevronLeft,
+  ChevronRight,
+  LogOut,
+  X,
+  type LucideIcon,
+} from 'lucide-react'
+import { useLayout } from '@/context/layout'
+import { demoCurrentUser, demoUnreadCount } from '@/data/demo'
+import { cn } from '@/lib/cn'
+
+interface NavItem {
+  label: string
+  to: string
+  icon: LucideIcon
+  badge?: number
+  group?: string
+}
+
+const NAV_ITEMS: NavItem[] = [
+  { label: 'Overview',          to: '/overview',        icon: LayoutDashboard, group: 'main' },
+  { label: 'Decisions',         to: '/decisions',       icon: FileCog,         group: 'main' },
+  { label: 'Impact Explorer',   to: '/impact-explorer', icon: Network,         group: 'main' },
+  { label: 'Notifications',     to: '/notifications',   icon: Bell,            badge: demoUnreadCount, group: 'operations' },
+  { label: 'My Tasks',          to: '/my-tasks',        icon: ListChecks,      badge: 7, group: 'operations' },
+  { label: 'Employees & Teams', to: '/employees',       icon: Users,           group: 'management' },
+  { label: 'Access Control',    to: '/access-control',  icon: ShieldCheck,     group: 'management' },
+  { label: 'Audit History',     to: '/audit-history',   icon: ClipboardList,   group: 'system' },
+  { label: 'Settings',          to: '/settings',        icon: Settings2,       group: 'system' },
+]
+
+const GROUP_LABELS: Record<string, string> = {
+  main:       '',
+  operations: 'Operations',
+  management: 'Management',
+  system:     'System',
+}
+
+export const Sidebar: React.FC = () => {
+  const { sidebarCollapsed, toggleSidebar, mobileNavOpen, setMobileNavOpen } = useLayout()
+
+  return (
+    <>
+      {/* Mobile backdrop */}
+      {mobileNavOpen && (
+        <div
+          className="fixed inset-0 bg-black/50 z-30 lg:hidden"
+          onClick={() => setMobileNavOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Sidebar panel */}
+      <aside
+        className={cn(
+          'rp-sidebar fixed top-0 left-0 h-screen z-40 flex flex-col',
+          'bg-navy-900 border-r border-navy-800/60',
+          // Desktop: collapsed/expanded
+          sidebarCollapsed ? 'w-[72px]' : 'w-[240px]',
+          // Mobile: slide in/out
+          'lg:translate-x-0',
+          mobileNavOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
+        )}
+        aria-label="Main navigation"
+      >
+        {/* ── Logo ── */}
+        <div
+          className={cn(
+            'flex items-center h-16 px-4 shrink-0 border-b border-navy-800/60',
+            sidebarCollapsed ? 'justify-center' : 'gap-3',
+          )}
+        >
+          {/* Brand icon */}
+          <div
+            className="shrink-0 w-8 h-8 rounded-lg rp-brand-gradient flex items-center justify-center shadow-md"
+            aria-hidden="true"
+          >
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+              <circle cx="9" cy="9" r="2.5" fill="white" />
+              <path d="M5 9a4 4 0 0 1 4-4" stroke="white" strokeWidth="1.5" strokeLinecap="round" fill="none" opacity="0.7" />
+              <path d="M9 5a4 4 0 0 1 4 4" stroke="white" strokeWidth="1.5" strokeLinecap="round" fill="none" opacity="0.7" />
+              <path d="M13 9a4 4 0 0 1-4 4" stroke="white" strokeWidth="1.5" strokeLinecap="round" fill="none" opacity="0.7" />
+              <path d="M9 13a4 4 0 0 1-4-4" stroke="white" strokeWidth="1.5" strokeLinecap="round" fill="none" opacity="0.7" />
+              <path d="M2.5 9a6.5 6.5 0 0 1 6.5-6.5" stroke="white" strokeWidth="1.2" strokeLinecap="round" fill="none" opacity="0.4" />
+              <path d="M9 2.5a6.5 6.5 0 0 1 6.5 6.5" stroke="white" strokeWidth="1.2" strokeLinecap="round" fill="none" opacity="0.4" />
+              <path d="M15.5 9a6.5 6.5 0 0 1-6.5 6.5" stroke="white" strokeWidth="1.2" strokeLinecap="round" fill="none" opacity="0.4" />
+              <path d="M9 15.5a6.5 6.5 0 0 1-6.5-6.5" stroke="white" strokeWidth="1.2" strokeLinecap="round" fill="none" opacity="0.4" />
+            </svg>
+          </div>
+
+          {/* Wordmark */}
+          {!sidebarCollapsed && (
+            <div>
+              <span className="text-white font-bold text-[15px] tracking-tight leading-none">
+                RIPPLE
+              </span>
+              <p className="text-navy-400 text-[10px] font-medium tracking-widest uppercase leading-none mt-0.5">
+                Intelligence
+              </p>
+            </div>
+          )}
+
+          {/* Mobile close */}
+          <button
+            className="ml-auto text-navy-400 hover:text-white lg:hidden p-1 rounded"
+            onClick={() => setMobileNavOpen(false)}
+            aria-label="Close navigation"
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        {/* ── Navigation ── */}
+        <nav className="flex-1 overflow-y-auto py-4 px-2 space-y-0.5" aria-label="Site navigation">
+          <NavItems items={NAV_ITEMS} collapsed={sidebarCollapsed} />
+        </nav>
+
+        {/* ── Bottom: User profile + collapse toggle ── */}
+        <div className="shrink-0 border-t border-navy-800/60 p-2 space-y-1">
+          {/* User profile */}
+          <div
+            className={cn(
+              'flex items-center rounded-lg p-2 gap-3 cursor-pointer',
+              'hover:bg-navy-800/60 transition-colors duration-150 group',
+              sidebarCollapsed && 'justify-center',
+            )}
+            title={sidebarCollapsed ? demoCurrentUser.name : undefined}
+          >
+            <Avatar initials={demoCurrentUser.initials} size="sm" />
+            {!sidebarCollapsed && (
+              <div className="flex-1 min-w-0">
+                <p className="text-white text-[13px] font-semibold truncate leading-tight">
+                  {demoCurrentUser.name}
+                </p>
+                <p className="text-navy-400 text-[11px] truncate leading-tight mt-0.5">
+                  {demoCurrentUser.role}
+                </p>
+              </div>
+            )}
+            {!sidebarCollapsed && (
+              <LogOut size={14} className="text-navy-500 group-hover:text-navy-300 shrink-0 transition-colors" />
+            )}
+          </div>
+
+          {/* Collapse toggle – desktop only */}
+          <button
+            onClick={toggleSidebar}
+            className={cn(
+              'hidden lg:flex items-center w-full rounded-lg p-2 gap-2',
+              'text-navy-500 hover:text-white hover:bg-navy-800/60',
+              'text-[12px] font-medium transition-colors duration-150',
+              sidebarCollapsed ? 'justify-center' : '',
+            )}
+            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            {sidebarCollapsed ? (
+              <ChevronRight size={15} />
+            ) : (
+              <>
+                <ChevronLeft size={15} />
+                <span>Collapse</span>
+              </>
+            )}
+          </button>
+        </div>
+      </aside>
+    </>
+  )
+}
+
+/* ── Nav items renderer ── */
+const NavItems: React.FC<{ items: NavItem[]; collapsed: boolean }> = ({ items, collapsed }) => {
+  const location = useLocation()
+  let lastGroup = ''
+
+  return (
+    <>
+      {items.map((item) => {
+        const showLabel = !collapsed && item.group !== lastGroup && GROUP_LABELS[item.group ?? '']
+        if (item.group !== lastGroup) lastGroup = item.group ?? ''
+
+        const isActive =
+          item.to === '/overview'
+            ? location.pathname === '/overview'
+            : location.pathname.startsWith(item.to)
+
+        return (
+          <React.Fragment key={item.to}>
+            {showLabel && (
+              <div className="px-3 pt-4 pb-1">
+                <span className="text-navy-600 text-[10px] font-semibold uppercase tracking-widest">
+                  {GROUP_LABELS[item.group ?? '']}
+                </span>
+              </div>
+            )}
+
+            <NavLink
+              to={item.to}
+              title={collapsed ? item.label : undefined}
+              className={cn(
+                'flex items-center rounded-lg transition-all duration-150 group relative',
+                collapsed ? 'justify-center p-2.5' : 'gap-3 px-3 py-2.5',
+                isActive
+                  ? 'rp-nav-active bg-brand-600/10 text-brand-400'
+                  : 'text-navy-400 hover:text-white hover:bg-navy-800/60',
+              )}
+              aria-current={isActive ? 'page' : undefined}
+            >
+              <item.icon
+                size={18}
+                className={cn(
+                  'shrink-0 transition-colors',
+                  isActive ? 'text-brand-400' : 'text-navy-500 group-hover:text-white',
+                )}
+              />
+
+              {!collapsed && (
+                <span className={cn('text-[13.5px] font-medium flex-1 truncate', isActive && 'font-semibold')}>
+                  {item.label}
+                </span>
+              )}
+
+              {/* Badge */}
+              {item.badge !== undefined && item.badge > 0 && (
+                <span
+                  className={cn(
+                    'rounded-full text-[10px] font-bold leading-none flex items-center justify-center',
+                    collapsed
+                      ? 'absolute top-1.5 right-1.5 w-4 h-4 bg-brand-500 text-white'
+                      : 'w-5 h-5 bg-brand-500/20 text-brand-400 shrink-0',
+                  )}
+                >
+                  {item.badge > 99 ? '99+' : item.badge}
+                </span>
+              )}
+            </NavLink>
+          </React.Fragment>
+        )
+      })}
+    </>
+  )
+}
+
+/* ── Inline Avatar (small helper) ── */
+const Avatar: React.FC<{ initials: string; size?: 'sm' | 'md' }> = ({ initials, size = 'md' }) => (
+  <div
+    className={cn(
+      'rounded-full rp-brand-gradient flex items-center justify-center shrink-0 font-semibold text-white',
+      size === 'sm' ? 'w-7 h-7 text-[11px]' : 'w-9 h-9 text-[13px]',
+    )}
+    aria-hidden="true"
+  >
+    {initials}
+  </div>
+)
