@@ -7,6 +7,7 @@ from typing import Any
 
 from app import repo
 from app.core import ACTION_TRANSITIONS, can_transition as b1_can_transition
+from app.core.coordination import escalation_targets, loop_closure
 from app.db import tx
 from app.schemas import Employee, Notification
 from app.services import orgcache, visibility
@@ -90,7 +91,7 @@ def transition(
             },
         )
 
-        # If to_status == 'Blocked' -> open review item
+        # If to_status == 'Blocked' -> open review item + flag escalation targets
         if to_status == "Blocked":
             rev_id = repo.next_id(conn, "review", "R{:04d}")
             reason = f"Blocked: {note}" if note else f"Blocked by {viewer.employee_id}"
@@ -102,6 +103,31 @@ def transition(
                 reason=reason,
                 state="Open",
             )
+            org_for_esc = orgcache.get_org(conn)
+            impact_items = repo.load_impact(conn, notif_row["decision_id"])
+            edges = [
+                (d.prerequisite_work_id, d.dependent_work_id)
+                for d in org_for_esc.dependencies
+            ]
+            esc = escalation_targets(
+                viewer.employee_id,
+                notif_row["work_ids"],
+                impact_items,
+                edges,
+                org_for_esc.employees_by_id,
+            )
+            repo.append_audit(
+                conn,
+                notif_row["decision_id"],
+                "escalation_flagged",
+                viewer.employee_id,
+                {
+                    "notification": notification_id,
+                    "manager_id": esc["manager_id"],
+                    "downstream_recipients": esc["downstream_recipients"],
+                    "downstream_work_ids": esc["downstream_work_ids"],
+                },
+            )
         # If unblocking (Blocked -> InProgress) -> resolve open review items
         elif current_status == "Blocked" and to_status == "InProgress":
             conn.execute(
@@ -110,6 +136,43 @@ def transition(
                    WHERE notification_id = ? AND state = 'Open'""",
                 (repo.now_iso(), notification_id),
             )
+
+        # Reversal loop closure: correction acted upon -> close ReviewRequired original
+        if notif_row.get("kind") == "correction" and notif_row.get("supersedes_id"):
+            orig_id = notif_row["supersedes_id"]
+            orig_row = repo.get_notification(conn, orig_id)
+            if orig_row is not None:
+                closed_status = loop_closure(orig_row["status"], to_status)
+                if closed_status is not None:
+                    orig_hist = list(orig_row.get("history", []))
+                    orig_hist.append(f"Status changed from {orig_row['status']} to {closed_status}")
+                    repo.update_notification(
+                        conn,
+                        orig_id,
+                        status=closed_status,
+                        history_json=json.dumps(orig_hist),
+                    )
+                    repo.insert_action_log(
+                        conn,
+                        notification_id=orig_id,
+                        from_status=orig_row["status"],
+                        to_status=closed_status,
+                        actor="system",
+                        note=f"Loop closed by correction {notification_id}",
+                    )
+                    repo.append_audit(
+                        conn,
+                        orig_row["decision_id"],
+                        "action_reconciled",
+                        "system",
+                        {
+                            "notification": orig_id,
+                            "correction_notification": notification_id,
+                            "from": orig_row["status"],
+                            "to": closed_status,
+                            "loop_closed": True,
+                        },
+                    )
 
     updated = repo.get_notification(conn, notification_id)
     model = Notification(

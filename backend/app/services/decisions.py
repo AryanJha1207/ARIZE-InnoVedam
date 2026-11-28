@@ -19,6 +19,73 @@ from app.schemas import (
 from app.services import orgcache, review as review_svc, visibility
 from app.services.errors import ApiError
 from app.interpret.service import interpret_text
+from app.core.actions import load_action_map
+from app.core.clearance import can_view as b1_can_view
+from app.core.coordination import pending_acknowledgements as core_pending_acks
+from app.core.insights import build_insights as core_build_insights
+
+
+def compute_decision_insights(
+    row: dict[str, Any],
+    org: Any,
+    impacts: list[ImpactItem],
+    notifications: list[Notification] | None = None,
+    as_of: str | None = None,
+) -> dict[str, Any] | None:
+    """Compute priority, efficiency, and action-table insights from stored impacts."""
+    if not impacts:
+        return None
+    edges = [(d.prerequisite_work_id, d.dependent_work_id) for d in org.dependencies]
+    work_map = org.work_items_by_id
+    emp_map = org.employees_by_id
+    vis = row.get("visibility", "Internal")
+
+    redacted_by_recipient: dict[str, bool] = {}
+    if notifications:
+        for n in notifications:
+            redacted_by_recipient[n.recipient_id] = bool(n.redacted)
+    for item in impacts:
+        if item.notify_owner and item.owner_id not in redacted_by_recipient:
+            emp = emp_map.get(item.owner_id)
+            clearance = emp.clearance if emp is not None else "Internal"
+            redacted_by_recipient[item.owner_id] = not b1_can_view(clearance, vis)
+
+    is_correction = row.get("decision_type") == "Reverse" or bool(row.get("reverses_id"))
+    return core_build_insights(
+        decision=row,
+        impact=impacts,
+        work=work_map,
+        edges=edges,
+        employees=emp_map,
+        rows=load_action_map(),
+        redacted_by_recipient=redacted_by_recipient,
+        notifications=notifications,
+        as_of=as_of,
+        correction=is_correction,
+    )
+
+
+def get_pending_acknowledgements(
+    conn: sqlite3.Connection,
+    decision_id: str,
+    viewer: Employee,
+    as_of: str | None = None,
+) -> list[dict[str, Any]]:
+    """Return pending action acknowledgements for decider or decider's manager."""
+    row = repo.get_decision(conn, decision_id)
+    if row is None:
+        raise ApiError(404, "not_found", f"Decision {decision_id} not found")
+
+    org = orgcache.get_org(conn)
+    decider_id = row["decider_id"]
+    decider_emp = org.employees_by_id.get(decider_id)
+    is_decider = viewer.employee_id == decider_id
+    is_manager = decider_emp is not None and decider_emp.manager_id == viewer.employee_id
+    if not (is_decider or is_manager):
+        raise ApiError(403, "forbidden", "Only the decider or decider manager can view acknowledgements")
+
+    notifs = repo.list_notifications(conn, decision_id=decision_id)
+    return core_pending_acks(notifs, as_of or repo.now_iso())
 
 
 def get_decision_detail(decision_id: str, viewer_id: str) -> DecisionDetail:
@@ -115,6 +182,8 @@ def build_detail(conn: sqlite3.Connection, row: dict[str, Any], viewer: Employee
     # 8. Review items (visible to decider/manager only)
     review_items = review_svc.build_review_items(conn, decision_id, viewer, org, row)
 
+    insights = compute_decision_insights(row, org, impacts, notifications=notifications)
+
     detail = DecisionDetail(
         decision_id=decision_id,
         timestamp=row["timestamp"],
@@ -135,6 +204,7 @@ def build_detail(conn: sqlite3.Connection, row: dict[str, Any], viewer: Employee
         reversed_by=reversed_by,
         excluded=excluded,
         review_items=review_items,
+        insights=insights,
     )
 
     return visibility.restrict_detail(detail, viewer, org)

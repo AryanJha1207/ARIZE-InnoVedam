@@ -5,6 +5,7 @@ from typing import Any
 
 from app.core.ingest import Org
 from app.core import CLEARANCE_RANK as B1_CLEARANCE_RANK, can_view as b1_can_view
+from app.core.insights import restrict_insights
 from app.schemas import (
     AuditEvent,
     Decision,
@@ -147,6 +148,7 @@ def restrict_detail(detail: DecisionDetail, viewer: Employee, org: Org | None = 
             "excluded": [],
             "recipients": [viewer.employee_id] if viewer_is_recipient else [],
             "review_items": [],
+            "insights": restrict_insights(detail.insights, viewer.employee_id),
             "note": "Restricted view: confidential decision" if detail.note is None else detail.note,
         }
     )

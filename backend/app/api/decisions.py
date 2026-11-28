@@ -93,6 +93,16 @@ def revise_decision(
     return revision.revise_decision(db, decision_id, viewer, body)
 
 
+@router.get("/{decision_id}/acknowledgements")
+def get_decision_acknowledgements(
+    decision_id: str,
+    as_of: str | None = Query(default=None),
+    db: sqlite3.Connection = Depends(get_db),
+    viewer: Employee = Depends(require_user),
+):
+    return decisions.get_pending_acknowledgements(db, decision_id, viewer, as_of=as_of)
+
+
 @router.get("/{decision_id}", response_model=DecisionDetail)
 def get_decision(
     decision_id: str,

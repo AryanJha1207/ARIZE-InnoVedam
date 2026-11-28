@@ -4,6 +4,7 @@ from ..schemas import ImpactItem
 from .models import ItemRef, NotificationContent
 from .clearance import CLEARANCE_RANK, can_view
 from .b1_ingest import Org
+from .actions import build_item_context, load_action_map, render_action_line
 
 SAFE_CONTEXT = "A confidential decision affects the work items listed. Review them with your manager."
 
@@ -62,9 +63,39 @@ def build_content(org: Org, decision: dict, employee_id: str, items: list[Impact
     # A restricted work item can make even otherwise-visible decision text
     # unsafe. Redact the decision fields and retain only permitted own items.
     redacted = not can_view(emp["clearance"], decision["visibility"]) or len(permitted_items) != len(items)
+    action_rows = load_action_map()
+    if kind == "correction":
+        audience = "correction"
+    elif redacted:
+        audience = "redacted"
+    else:
+        audience = "full"
+
+    lines = [
+        render_action_line(
+            action_rows,
+            deliverable=org.work[i.work_id]["deliverable"],
+            decision_type=str(decision.get("decision_type", "Other")),
+            audience=audience,
+            context=build_item_context(decision, org.work[i.work_id]),
+        )["text"]
+        for i in permitted_items
+    ]
+    action_msg = " ".join(lines) if lines else render_message(
+        kind, redacted, refs, None if redacted else decision["decision_type"], None if redacted else decision["decider_id"]
+    )
     if not redacted:
-        return NotificationContent(redacted=False, your_items=refs, decision_type=decision["decision_type"],
-                                   decision_text=decision["decision_text"], decider_id=decision["decider_id"],
-                                   message=render_message(kind, False, refs, decision["decision_type"], decision["decider_id"]))
-    return NotificationContent(redacted=True, your_items=refs, safe_context=SAFE_CONTEXT,
-                               message=render_message(kind, True, refs, None, None))
+        return NotificationContent(
+            redacted=False,
+            your_items=refs,
+            decision_type=decision["decision_type"],
+            decision_text=decision["decision_text"],
+            decider_id=decision["decider_id"],
+            message=action_msg,
+        )
+    return NotificationContent(
+        redacted=True,
+        your_items=refs,
+        safe_context=SAFE_CONTEXT,
+        message=f"{action_msg} {SAFE_CONTEXT}".strip() if lines else action_msg,
+    )

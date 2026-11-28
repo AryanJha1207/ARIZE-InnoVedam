@@ -175,6 +175,7 @@ def preview_decision(conn: sqlite3.Connection, decision_id: str, viewer: Employe
         impact_items, excluded = pipeline.discover_impact(org, d["root_work_id"])
 
     recipients = pipeline.select_recipients(org, impact_items)
+    insights = decisions.compute_decision_insights(d, org, impact_items)
 
     detail = DecisionDetail(
         decision_id=d["decision_id"],
@@ -195,6 +196,7 @@ def preview_decision(conn: sqlite3.Connection, decision_id: str, viewer: Employe
         reverses=d.get("reverses_id"),
         excluded=excluded,
         review_items=[],
+        insights=insights,
     )
 
     return visibility.restrict_detail(detail, viewer, org)
