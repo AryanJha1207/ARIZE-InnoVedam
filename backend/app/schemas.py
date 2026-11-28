@@ -116,6 +116,7 @@ class DecisionDetail(BaseModel):
     reversed_by: str | None = None
     excluded: list[dict[str, Any]] = []
     review_items: list[dict[str, Any]] = []
+    insights: dict[str, Any] | None = None
 
     def model_post_init(self, __context: Any) -> None:
         if self.text is None:

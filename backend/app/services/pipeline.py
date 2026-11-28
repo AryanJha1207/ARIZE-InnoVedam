@@ -13,6 +13,7 @@ from app.core import (
     notification_id,
     select_recipients as b1_select_recipients,
 )
+from app.core.actions import load_action_map, table_hash
 from app.core import Org as CoreOrg
 from app.schemas import ImpactItem
 from app.services import core_adapter, messaging, orgcache
@@ -141,6 +142,7 @@ def run_impact_pipeline(conn: sqlite3.Connection, decision: dict[str, Any], acto
                     "redacted": is_redacted,
                     "kind": "action",
                     "work_ids": [item.work_id for item in items],
+                    "table_hash": table_hash(load_action_map()),
                 },
             )
 
