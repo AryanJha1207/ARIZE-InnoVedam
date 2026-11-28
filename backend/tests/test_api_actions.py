@@ -231,7 +231,7 @@ def test_audit_endpoint_redaction(db_client, db_env):
 
 
 def test_every_mutation_has_audit_row(db_client, db_env):
-    """Run a reversal and compare audit count before/after >= number of changed notifications + 1."""
+    """Reversal audit records its decision and each reconciled action exactly once."""
     db_client.post("/api/decisions/B008/process", headers={"X-User": "E030"})
 
     conn = connect(str(db_env))
@@ -244,5 +244,9 @@ def test_every_mutation_has_audit_row(db_client, db_env):
     c_after = len(repo.list_audit(conn))
     conn.close()
 
-    # B010 generates decision_received, impact_computed, 3 action_reconciled, 3 notification_created = 8 events
-    assert c_after - c_before >= 7
+    conn = connect(str(db_env))
+    reversal_events = repo.list_audit(conn, decision_id="B010")
+    conn.close()
+    assert c_after - c_before == 5
+    assert [event["event"] for event in reversal_events].count("action_reconciled") == 3
+    assert {event["detail"]["recipient"] for event in reversal_events if event["event"] == "action_reconciled"} == {"E030", "E012", "E015"}

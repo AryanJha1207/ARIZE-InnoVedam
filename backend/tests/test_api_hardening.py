@@ -243,27 +243,32 @@ def test_jury_style_sequential_flow(db_client, db_env):
     org = baseline["org"]
 
     for did in dev_ids:
-        d = org.decisions_by_id[did]
-        if d.status != "Approved" or d.reverses_id:
+        d = next(item for item in org.decisions if item["decision_id"] == did)
+        if d["status"] != "Approved" or d.get("reverses_id"):
             continue
 
         payload = {
-            "text": d.decision_text,
-            "visibility": d.visibility,
-            "program_id": d.program_id,
-            "root_work_id": d.root_work_id,
-            "decision_type": d.decision_type,
+            "text": d["decision_text"],
+            "visibility": d["visibility"],
+            "program_id": d["program_id"],
+            "root_work_id": d["root_work_id"],
+            "decision_type": d["decision_type"],
         }
-        r_create = db_client.post("/api/decisions", json=payload, headers={"X-User": d.decider_id})
+        r_create = db_client.post("/api/decisions", json=payload, headers={"X-User": d["decider_id"]})
         assert r_create.status_code == 201
         created_id = r_create.json()["decision_id"]
 
-        r_app = db_client.post(f"/api/decisions/{created_id}/approve", headers={"X-User": d.decider_id})
+        r_app = db_client.post(f"/api/decisions/{created_id}/approve", headers={"X-User": d["decider_id"]})
         assert r_app.status_code == 200
         app_data = r_app.json()
 
         exp = baseline["per_decision"][did]
-        act_work_ids = {i["work_id"] for i in app_data["impacts"]}
+        # API detail is clearance-filtered; compare persisted core output for
+        # parity. Serialized visibility is covered by the leak sweep.
+        conn = connect(str(db_env))
+        act_work_ids = {i.work_id for i in repo.load_impact(conn, created_id)}
+        persisted_notifications = repo.list_notifications(conn, decision_id=created_id)
+        conn.close()
         assert act_work_ids == exp["items"]
-        act_recipients = {n["recipient_id"] for n in app_data["notifications"]}
+        act_recipients = {n["recipient_id"] for n in persisted_notifications}
         assert act_recipients == exp["recipients"]

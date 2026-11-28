@@ -189,6 +189,35 @@ def update_decision(conn: sqlite3.Connection, decision_id: str, **fields: Any) -
     conn.execute(f"UPDATE decisions SET {set_clause} WHERE decision_id = ?", params)
 
 
+def assert_referential_integrity(conn: sqlite3.Connection) -> None:
+    """Validate persisted relationships because the frozen SQLite schema has no FK clauses."""
+    checks = {
+        "work owner": "SELECT w.work_id FROM work_items w LEFT JOIN employees e ON e.employee_id=w.owner_id WHERE e.employee_id IS NULL LIMIT 1",
+        "dependency dependent": "SELECT d.dependent_work_id FROM dependencies d LEFT JOIN work_items w ON w.work_id=d.dependent_work_id WHERE w.work_id IS NULL LIMIT 1",
+        "dependency prerequisite": "SELECT d.prerequisite_work_id FROM dependencies d LEFT JOIN work_items w ON w.work_id=d.prerequisite_work_id WHERE w.work_id IS NULL LIMIT 1",
+        "decision root": "SELECT d.decision_id FROM decisions d LEFT JOIN work_items w ON w.work_id=d.root_work_id WHERE w.work_id IS NULL LIMIT 1",
+        "decision decider": "SELECT d.decision_id FROM decisions d LEFT JOIN employees e ON e.employee_id=d.decider_id WHERE e.employee_id IS NULL LIMIT 1",
+        "reversal target": "SELECT d.decision_id FROM decisions d LEFT JOIN decisions t ON t.decision_id=d.reverses_id WHERE d.reverses_id IS NOT NULL AND t.decision_id IS NULL LIMIT 1",
+        "impact decision": "SELECT i.decision_id FROM decision_impacts i LEFT JOIN decisions d ON d.decision_id=i.decision_id WHERE d.decision_id IS NULL LIMIT 1",
+        "impact work": "SELECT i.work_id FROM decision_impacts i LEFT JOIN work_items w ON w.work_id=i.work_id WHERE w.work_id IS NULL LIMIT 1",
+        "excluded decision": "SELECT x.decision_id FROM decision_excluded x LEFT JOIN decisions d ON d.decision_id=x.decision_id WHERE d.decision_id IS NULL LIMIT 1",
+        "excluded work": "SELECT x.work_id FROM decision_excluded x LEFT JOIN work_items w ON w.work_id=x.work_id WHERE w.work_id IS NULL LIMIT 1",
+        "notification decision": "SELECT n.notification_id FROM notifications n LEFT JOIN decisions d ON d.decision_id=n.decision_id WHERE d.decision_id IS NULL LIMIT 1",
+        "notification recipient": "SELECT n.notification_id FROM notifications n LEFT JOIN employees e ON e.employee_id=n.recipient_id WHERE e.employee_id IS NULL LIMIT 1",
+        "notification supersedes": "SELECT n.notification_id FROM notifications n LEFT JOIN notifications s ON s.notification_id=n.supersedes_id WHERE n.supersedes_id IS NOT NULL AND s.notification_id IS NULL LIMIT 1",
+        "action log notification": "SELECT a.id FROM action_logs a LEFT JOIN notifications n ON n.notification_id=a.notification_id WHERE n.notification_id IS NULL LIMIT 1",
+        "review decision": "SELECT r.review_id FROM review_queue r LEFT JOIN decisions d ON d.decision_id=r.decision_id WHERE d.decision_id IS NULL LIMIT 1",
+        "review notification": "SELECT r.review_id FROM review_queue r LEFT JOIN notifications n ON n.notification_id=r.notification_id WHERE r.notification_id IS NOT NULL AND n.notification_id IS NULL LIMIT 1",
+    }
+    for label, query in checks.items():
+        row = conn.execute(query).fetchone()
+        if row is not None:
+            raise sqlite3.IntegrityError(f"orphaned {label} reference: {row[0]}")
+    foreign_key_errors = conn.execute("PRAGMA foreign_key_check").fetchall()
+    if foreign_key_errors:
+        raise sqlite3.IntegrityError(f"SQLite foreign-key violations: {foreign_key_errors!r}")
+
+
 # ============================================================================
 # Counters & IDs
 # ============================================================================
@@ -285,6 +314,15 @@ def save_impact(
                    VALUES ('default', ?, ?, ?)""",
                 (decision_id, exc["work_id"], exc["reason"]),
             )
+
+
+def load_excluded(conn: sqlite3.Connection, decision_id: str) -> list[dict[str, str]]:
+    """Load the persisted excluded-item snapshot in deterministic order."""
+    rows = conn.execute(
+        "SELECT work_id, reason FROM decision_excluded WHERE decision_id = ? ORDER BY work_id ASC",
+        (decision_id,),
+    ).fetchall()
+    return [{"work_id": row["work_id"], "reason": row["reason"]} for row in rows]
 
 
 def load_impact(conn: sqlite3.Connection, decision_id: str) -> list[ImpactItem]:

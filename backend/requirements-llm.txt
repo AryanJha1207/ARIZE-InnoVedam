@@ -1,0 +1,2 @@
+# Optional provider SDK. The backend works offline without installing this.
+google-genai

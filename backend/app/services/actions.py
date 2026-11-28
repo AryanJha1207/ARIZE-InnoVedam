@@ -6,25 +6,15 @@ import sqlite3
 from typing import Any
 
 from app import repo
+from app.core import ACTION_TRANSITIONS, can_transition as b1_can_transition
 from app.db import tx
 from app.schemas import Employee, Notification
 from app.services import orgcache, visibility
 from app.services.errors import ApiError
 
-ACTION_TRANSITIONS: dict[str, set[str]] = {
-    "Pending": {"Acknowledged", "Blocked"},
-    "Acknowledged": {"InProgress", "Blocked"},
-    "InProgress": {"Completed", "Blocked"},
-    "Blocked": {"InProgress"},
-    "Completed": set(),
-    "Withdrawn": set(),
-    "ReviewRequired": set(),
-}
-
-
 def can_transition(current: str, target: str) -> bool:
-    """Return True if target status is allowed from current status."""
-    return target in ACTION_TRANSITIONS.get(current, set())
+    """Delegate lifecycle transition validity to B1's authoritative rule."""
+    return b1_can_transition(current, target)
 
 
 def transition(
@@ -122,7 +112,7 @@ def transition(
             )
 
     updated = repo.get_notification(conn, notification_id)
-    return Notification(
+    model = Notification(
         notification_id=updated["notification_id"],
         idempotency_key=updated["idempotency_key"],
         decision_id=updated["decision_id"],
@@ -134,6 +124,9 @@ def transition(
         status=updated["status"],
         supersedes_id=updated.get("supersedes_id"),
     )
+    org = orgcache.get_org(conn)
+    decision = repo.get_decision(conn, model.decision_id)
+    return visibility.restrict_notification(model, viewer, org, visibility.effective_visibility_for_viewer(decision, viewer, org)) if decision else model
 
 
 def resolve(
@@ -170,6 +163,8 @@ def resolve(
 
         if not (is_decider or is_manager):
             raise ApiError(403, "forbidden", "Only the decider or decider manager can resolve review items")
+        if not visibility.viewer_can_view_decision(dec, viewer, org):
+            raise ApiError(403, "forbidden", "Viewer lacks clearance to resolve this decision's review items")
 
         if action == "withdraw":
             to_status = "Withdrawn"
@@ -219,7 +214,7 @@ def resolve(
         )
 
     updated = repo.get_notification(conn, notification_id)
-    return Notification(
+    model = Notification(
         notification_id=updated["notification_id"],
         idempotency_key=updated["idempotency_key"],
         decision_id=updated["decision_id"],
@@ -231,6 +226,9 @@ def resolve(
         status=updated["status"],
         supersedes_id=updated.get("supersedes_id"),
     )
+    org = orgcache.get_org(conn)
+    decision = repo.get_decision(conn, model.decision_id)
+    return visibility.restrict_notification(model, viewer, org, visibility.effective_visibility_for_viewer(decision, viewer, org)) if decision else model
 
 
 def list_notifications(
@@ -266,7 +264,13 @@ def list_notifications(
     ]
 
     if mine:
-        return models
+        return [
+            safe for model in models
+            if (decision := repo.get_decision(conn, model.decision_id)) is not None
+            and (safe := visibility.restrict_notification(
+                model, viewer, org, visibility.effective_visibility_for_viewer(decision, viewer, org)
+            )) is not None
+        ]
 
     # Group by decision and apply visible_notifications
     res: list[Notification] = []
