@@ -10,9 +10,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import repo
-from app.core.ingest import Org
+from app.core import Org
+from app.core.engine import RippleEngine
 from app.db import connect
-from app.engine import RippleEngine
 from app.services.lifecycle import approve_decision
 
 WORKBOOK_PATH = Path(__file__).resolve().parents[2] / "data" / "PS02_Ripple_Effect.xlsx"
@@ -28,12 +28,14 @@ def get_engine_result(decision_id: str):
     """Run baseline engine on fresh workbook org to get expected parity values."""
     org = Org.load(WORKBOOK_PATH)
     engine = RippleEngine(org)
-    engine.process_decision(decision_id)
-    impact_items = engine.impacts.get(decision_id, [])
-    item_set = {i.work_id for i in impact_items}
-    notifs = [n for n in engine.notifications if n.decision_id == decision_id]
-    recipient_set = {n.recipient_id for n in notifs}
-    redacted_map = {n.recipient_id: n.redacted for n in notifs}
+    decision = next(item for item in org.decisions if item["decision_id"] == decision_id)
+    engine.process(decision)
+    record = engine.decisions.get(decision_id, {})
+    impact_items = record.get("impact", [])
+    item_set = {item["work_id"] for item in impact_items}
+    notifs = [n for n in engine.notifications.values() if n["decision_id"] == decision_id]
+    recipient_set = {n["recipient_id"] for n in notifs}
+    redacted_map = {n["recipient_id"]: n["content"].get("redacted", False) for n in notifs}
     return item_set, recipient_set, redacted_map
 
 

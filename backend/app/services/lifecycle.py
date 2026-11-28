@@ -35,6 +35,9 @@ def approve_decision(conn: sqlite3.Connection, decision_id: str, viewer: Employe
 
             if d["status"] == "Draft":
                 repo.update_decision(conn, decision_id, status="Approved")
+                # Keep the in-flight decision snapshot in sync with the DB row;
+                # the B1 pipeline gates on this value before discovering impact.
+                d["status"] = "Approved"
                 repo.append_audit(
                     conn,
                     decision_id,
@@ -167,8 +170,9 @@ def preview_decision(conn: sqlite3.Connection, decision_id: str, viewer: Employe
     org = orgcache.get_org(conn)
     if d["processed"]:
         impact_items = repo.load_impact(conn, decision_id)
+        excluded = repo.load_excluded(conn, decision_id)
     else:
-        impact_items, _ = pipeline.discover_impact(org, d["root_work_id"])
+        impact_items, excluded = pipeline.discover_impact(org, d["root_work_id"])
 
     recipients = pipeline.select_recipients(org, impact_items)
 
@@ -189,7 +193,7 @@ def preview_decision(conn: sqlite3.Connection, decision_id: str, viewer: Employe
         note="Preview only: nothing was sent.",
         recipients=list(recipients.keys()),
         reverses=d.get("reverses_id"),
-        excluded=[],
+        excluded=excluded,
         review_items=[],
     )
 

@@ -18,5 +18,5 @@ def revise_decision(
     raise ApiError(
         501,
         "not_implemented",
-        "Revision not yet implemented: B1's plan_revision function is missing from core/",
+        "Revision remains unavailable: B1 provides a pure old/new impact diff, but the frozen API does not define revision output or notification delta semantics.",
     )

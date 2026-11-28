@@ -177,8 +177,12 @@ def tx(conn: sqlite3.Connection):
     else:
         try:
             conn.execute("COMMIT")
-        except sqlite3.OperationalError:
-            pass
+        except BaseException:
+            try:
+                conn.execute("ROLLBACK")
+            except sqlite3.OperationalError:
+                pass
+            raise
 
 
 def get_db():
@@ -189,8 +193,21 @@ def get_db():
         c.close()
 
 
+def _execute_sql_script(conn: sqlite3.Connection, script: str) -> None:
+    """Execute complete SQLite statements without executescript's implicit COMMIT."""
+    statement = ""
+    for line in script.splitlines(keepends=True):
+        statement += line
+        if sqlite3.complete_statement(statement):
+            if statement.strip():
+                conn.execute(statement)
+            statement = ""
+    if statement.strip():
+        raise sqlite3.OperationalError("incomplete SQL statement in schema")
+
+
 def init_db(conn: sqlite3.Connection) -> None:
-    conn.executescript(DDL)
+    _execute_sql_script(conn, DDL)
 
 
 def reset_derived(conn: sqlite3.Connection) -> None:

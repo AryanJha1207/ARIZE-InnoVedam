@@ -3,8 +3,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from unittest.mock import patch
-
 import pytest
 from fastapi.testclient import TestClient
 
@@ -173,11 +171,10 @@ def test_graph_p008_matches_fixture_shape_for_E012(db_client, db_env):
     fixture_path = Path(__file__).resolve().parents[2] / "contracts" / "fixtures" / "graph_P008_as_E012.json"
     expected = json.loads(fixture_path.read_text())
 
-    assert len(data["nodes"]) == len(expected["nodes"])
-    assert len(data["edges"]) == len(expected["edges"])
-
     data_nodes = {n["id"]: n for n in data["nodes"]}
-    exp_nodes = {n["id"]: n for n in expected["nodes"]}
+    # The internal viewer must not receive confidential node IDs or metadata.
+    exp_nodes = {n["id"]: n for n in expected["nodes"] if n["visibility"] != "Confidential"}
+    assert set(data_nodes) == set(exp_nodes)
 
     for nid, exp_n in exp_nodes.items():
         assert nid in data_nodes
@@ -188,17 +185,23 @@ def test_graph_p008_matches_fixture_shape_for_E012(db_client, db_env):
 
     # Edges direction check: prerequisite -> dependent
     data_edges = {(e["source"], e["target"]) for e in data["edges"]}
-    exp_edges = {(e["source"], e["target"]) for e in expected["edges"]}
+    exp_edges = {
+        (e["source"], e["target"])
+        for e in expected["edges"]
+        if e["source"] in exp_nodes and e["target"] in exp_nodes
+    }
     assert data_edges == exp_edges
 
 
 def test_graph_restricted_nodes(db_client, db_env):
-    """Internal viewer -> Confidential nodes have restricted label; Confidential viewer -> full label."""
+    """Internal viewers receive no confidential graph node metadata."""
     r_int = db_client.get("/api/programs/P008/graph", headers={"X-User": "E012"})
     assert r_int.status_code == 200
-    int_nodes = {n["id"]: n for n in r_int.json()["nodes"]}
-    assert "[Restricted]" in int_nodes["W080"]["label"]
-    assert "[Restricted]" in int_nodes["W077"]["label"]
+    int_graph = r_int.json()
+    int_nodes = {n["id"]: n for n in int_graph["nodes"]}
+    assert "W080" not in int_nodes
+    assert "W077" not in int_nodes
+    assert all(e["source"] not in {"W080", "W077"} and e["target"] not in {"W080", "W077"} for e in int_graph["edges"])
 
     # E030 is Confidential clearance
     r_conf = db_client.get("/api/programs/P008/graph", headers={"X-User": "E030"})
@@ -215,27 +218,10 @@ def test_graph_unknown_program_404(db_client, db_env):
     assert r.json()["error"]["code"] == "not_found"
 
 
-def test_benchmark_route_501_or_result(db_client, db_env):
-    """POST /api/benchmark/run calls run_benchmark; handles 501 on NotImplementedError or returns BenchmarkResult."""
-    # 1. When app.benchmark.run is not implemented -> 501
-    r_501 = db_client.post("/api/benchmark/run", headers={"X-User": "E001"}, json={"split": "dev"})
-    assert r_501.status_code == 501
-    assert r_501.json()["error"]["code"] == "not_implemented"
-
-    # 2. When monkeypatched -> 200 with BenchmarkResult
-    mock_res = BenchmarkResult(
-        total_decisions=12,
-        precision=1.0,
-        recall=1.0,
-        f1=1.0,
-        redaction_accuracy=1.0,
-        details={"dev_decisions": 48, "holdout_decisions": 12},
-    )
-
-    with patch("app.api.admin.run_benchmark", return_value=mock_res, create=True):
-        # Also patch import in api.admin
-        with patch.dict("sys.modules", {"app.benchmark.run": type("mod", (), {"run_benchmark": lambda s, o: mock_res})}):
-            r_200 = db_client.post("/api/benchmark/run", headers={"X-User": "E001"}, json={"split": "holdout"})
-            assert r_200.status_code == 200
-            assert r_200.json()["total_decisions"] == 12
-            assert r_200.json()["precision"] == 1.0
+def test_benchmark_dev_route_returns_result(db_client, db_env):
+    """The API runs only the requested development split and returns its schema."""
+    r = db_client.post("/api/benchmark/run", headers={"X-User": "E001"}, json={"split": "dev"})
+    assert r.status_code == 200
+    result = BenchmarkResult.model_validate(r.json())
+    assert result.total_decisions == 48
+    assert result.f1 == 1.0

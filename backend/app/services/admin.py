@@ -139,10 +139,8 @@ def replay(conn: sqlite3.Connection, split: str = "all", actor: str = "system") 
 
 def reset(conn: sqlite3.Connection) -> dict[str, bool]:
     """Remove UI-created decisions and derived state; restore workbook decisions."""
-    # Derived state wipe (outside tx because executescript resets sqlite_sequence)
-    reset_derived(conn)
-
     with tx(conn):
+        reset_derived(conn)
         conn.execute("DELETE FROM decisions WHERE source = 'ui'")
         conn.execute("UPDATE decisions SET status = imported_status, processed = 0 WHERE source = 'workbook'")
 

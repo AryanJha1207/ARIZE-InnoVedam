@@ -8,7 +8,7 @@ import pytest
 
 from app import repo
 from app.db import connect
-from app.schemas import DecisionDetail
+from app.schemas import CreateDecisionRequest, DecisionDetail
 from app.services.decisions import get_decision_detail
 
 
@@ -127,6 +127,31 @@ def test_create_needs_clarification(db_client):
     assert r2.status_code == 201
     assert r2.json()["decision_id"].startswith("D")
     assert r2.json()["status"] == "Draft"
+
+
+def test_interpreter_internal_error_is_not_hidden_by_legacy_parser(db_client, db_env, monkeypatch):
+    """Unexpected B3 faults propagate without persisting via a second parser."""
+    def fail_interpret(*_args, **_kwargs):
+        raise RuntimeError("interpreter regression")
+
+    monkeypatch.setattr("app.services.decisions.interpret_text", fail_interpret)
+    request = CreateDecisionRequest(
+        text="Budget revision: Build for program 01; apply new operational guidelines.",
+        program_id="P001",
+        root_work_id="W002",
+        decision_type="Budget revision",
+        visibility="Internal",
+    )
+    conn = connect(str(db_env))
+    viewer = repo.get_employee(conn, "E006")
+    assert viewer is not None
+    before = len(repo.list_decisions(conn))
+    with pytest.raises(RuntimeError, match="interpreter regression"):
+        from app.services.decisions import create_decision
+        create_decision(conn, viewer, request)
+    assert len(repo.list_decisions(conn)) == before
+    assert not any(row["source"] == "ui" for row in repo.list_decisions(conn))
+    conn.close()
 
 
 def test_create_reversal_draft_uses_target_visibility(db_client):

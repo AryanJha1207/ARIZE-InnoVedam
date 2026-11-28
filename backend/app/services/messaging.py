@@ -8,7 +8,10 @@ from typing import Any
 def finalize_message(content: dict[str, Any], redacted_facts_guard: list[str]) -> str:
     """Deterministic message from content; optionally reworded by llm.polish.polish_message
     only when LLM_ENABLED=1. Any exception, or a polished text containing a forbidden token, -> deterministic text."""
-    if content.get("redacted"):
+    if content.get("message"):
+        # B1 has already produced a deterministic, visibility-safe message.
+        deterministic = str(content["message"])
+    elif content.get("redacted"):
         deterministic = content.get(
             "safe_context",
             "A confidential decision affects the work items listed. Review them with your manager.",
