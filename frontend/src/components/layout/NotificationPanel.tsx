@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { useNavigate } from 'react-router'
 import { X, Bell, CheckCircle2, AlertCircle, Info, Zap, Circle } from 'lucide-react'
 import { useLayout } from '@/context/layout'
 import { useRippleToast } from '@/context/toast'
@@ -23,6 +24,7 @@ const priorityBadge: Record<DemoNotification['priority'], string> = {
 }
 
 export const NotificationPanel: React.FC = () => {
+  const navigate = useNavigate()
   const { notificationPanelOpen, setNotificationPanelOpen } = useLayout()
   const { success } = useRippleToast()
   const [notifications, setNotifications] = useState(demoNotifications)
@@ -35,8 +37,12 @@ export const NotificationPanel: React.FC = () => {
     success('Notifications', 'All notifications marked as read.')
   }
 
-  const markRead = (id: string) => {
+  const markRead = (id: string, decisionId?: string) => {
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)))
+    if (decisionId) {
+      setNotificationPanelOpen(false)
+      navigate(`/decisions?decision=${encodeURIComponent(decisionId)}`)
+    }
   }
 
   if (!notificationPanelOpen) return null
@@ -99,7 +105,7 @@ export const NotificationPanel: React.FC = () => {
               </div>
               <div className="divide-y divide-ws-100">
                 {unread.map((n) => (
-                  <NotificationItem key={n.id} notification={n} onRead={markRead} />
+                  <NotificationItem key={n.id} notification={n} onRead={() => markRead(n.id, n.decisionId)} />
                 ))}
               </div>
             </div>
@@ -115,7 +121,7 @@ export const NotificationPanel: React.FC = () => {
               </div>
               <div className="divide-y divide-ws-100">
                 {read.map((n) => (
-                  <NotificationItem key={n.id} notification={n} onRead={markRead} />
+                  <NotificationItem key={n.id} notification={n} onRead={() => markRead(n.id, n.decisionId)} />
                 ))}
               </div>
             </div>
@@ -133,8 +139,11 @@ export const NotificationPanel: React.FC = () => {
         {/* Footer */}
         <div className="px-5 py-4 border-t border-ws-200 shrink-0">
           <button
-            onClick={() => setNotificationPanelOpen(false)}
-            className="w-full text-center text-[13px] font-medium text-brand-600 hover:text-brand-700 transition-colors"
+            onClick={() => {
+              setNotificationPanelOpen(false)
+              navigate('/notifications')
+            }}
+            className="w-full text-center text-[13px] font-medium text-brand-600 hover:text-brand-700 transition-colors cursor-pointer"
           >
             View all in Notifications →
           </button>

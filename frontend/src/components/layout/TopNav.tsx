@@ -1,5 +1,5 @@
 import React, { useRef, useEffect } from 'react'
-import { useLocation } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import {
   Menu,
   Search,
@@ -31,6 +31,7 @@ const PAGE_TITLES: Record<string, { title: string; breadcrumb: string[] }> = {
 
 export const TopNav: React.FC = () => {
   const location = useLocation()
+  const navigate = useNavigate()
   const { setMobileNavOpen, setNotificationPanelOpen, setSearchOpen, userDropdownOpen, setUserDropdownOpen } =
     useLayout()
   const { info } = useRippleToast()
@@ -180,13 +181,12 @@ export const TopNav: React.FC = () => {
                 <DropdownItem
                   icon={User}
                   label="Your Profile"
-                  onClick={() => { setUserDropdownOpen(false); info('Profile', 'Profile settings coming soon.') }}
+                  onClick={() => { setUserDropdownOpen(false); navigate('/settings') }}
                 />
                 <DropdownItem
                   icon={Settings}
                   label="Settings"
-                  onClick={() => { setUserDropdownOpen(false) }}
-                  href="/settings"
+                  onClick={() => { setUserDropdownOpen(false); navigate('/settings') }}
                 />
                 <DropdownItem
                   icon={Zap}
@@ -200,7 +200,7 @@ export const TopNav: React.FC = () => {
                   icon={LogOut}
                   label="Sign out"
                   variant="danger"
-                  onClick={() => { setUserDropdownOpen(false); info('Sign out', 'Sign out functionality coming soon.') }}
+                  onClick={() => { setUserDropdownOpen(false); info('Demo Session', 'Frontend demonstration mode — no active server session.') }}
                 />
               </div>
             </div>

@@ -40,10 +40,21 @@ const MyTasks: React.FC = () => {
   // Computed metrics
   const metrics = useMemo(() => {
     const today = new Date().toDateString()
+    const totalAssigned = tasks.length
+    const completed = tasks.filter((t) => t.status === 'completed').length
+    const inProgress = tasks.filter((t) => t.status === 'in_progress').length
     const overdue = tasks.filter(
       (t) => t.status !== 'completed' && new Date(t.dueDate) < new Date(today),
     ).length
-    return { ...DEMO_PERSONAL_METRICS, overdue }
+    const completionRate = totalAssigned > 0 ? Math.round((completed / totalAssigned) * 100) : 0
+    return {
+      ...DEMO_PERSONAL_METRICS,
+      totalAssigned,
+      completed,
+      inProgress,
+      overdue,
+      completionRate,
+    }
   }, [tasks])
 
   // Filtered tasks
