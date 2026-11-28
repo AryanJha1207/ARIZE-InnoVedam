@@ -1,5 +1,5 @@
 import React, { useRef, useEffect } from 'react'
-import { useLocation } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import {
   Menu,
   Search,
@@ -13,7 +13,8 @@ import {
 } from 'lucide-react'
 import { useLayout } from '@/context/layout'
 import { useRippleToast } from '@/context/toast'
-import { demoCurrentUser, demoUnreadCount } from '@/data/demo'
+import { useRippleSettings } from '@/context/settings'
+import { useRippleStore } from '@/context/rippleStore'
 import { cn } from '@/lib/cn'
 
 const PAGE_TITLES: Record<string, { title: string; breadcrumb: string[] }> = {
@@ -30,9 +31,14 @@ const PAGE_TITLES: Record<string, { title: string; breadcrumb: string[] }> = {
 
 export const TopNav: React.FC = () => {
   const location = useLocation()
+  const navigate = useNavigate()
   const { setMobileNavOpen, setNotificationPanelOpen, setSearchOpen, userDropdownOpen, setUserDropdownOpen } =
     useLayout()
   const { info } = useRippleToast()
+  const { settings } = useRippleSettings()
+  const { notifications } = useRippleStore()
+  const currentUser = settings.profile
+  const unreadCount = notifications.filter((n) => !n.read).length
 
   const pageInfo = PAGE_TITLES[location.pathname] ?? { title: 'RIPPLE', breadcrumb: ['RIPPLE'] }
   const dropdownRef = useRef<HTMLDivElement>(null)
@@ -50,8 +56,8 @@ export const TopNav: React.FC = () => {
 
   return (
     <header
-      className="h-16 flex items-center px-6 gap-4 bg-white border-b border-ws-200 shrink-0"
-      style={{ boxShadow: '0 1px 3px 0 rgb(0 0 0 / 0.04)' }}
+      className="h-16 flex items-center px-4 sm:px-6 gap-4 bg-white border-b border-ws-200 shrink-0"
+      style={{ boxShadow: '0 1px 2px 0 rgb(20 44 58 / 0.04)' }}
     >
       {/* Mobile hamburger */}
       <button
@@ -94,7 +100,7 @@ export const TopNav: React.FC = () => {
         >
           <Search size={14} />
           <span className="hidden md:inline text-ws-400">Search…</span>
-          <kbd className="hidden md:inline px-1.5 py-0.5 bg-ws-100 text-ws-400 text-[10px] font-mono rounded border border-ws-200">
+          <kbd className="hidden md:inline px-1.5 py-0.5 bg-ws-100 text-ws-500 text-[10px] font-mono rounded border border-ws-200">
             ⌘K
           </kbd>
         </button>
@@ -121,10 +127,10 @@ export const TopNav: React.FC = () => {
         <button
           onClick={() => setNotificationPanelOpen(true)}
           className="relative p-2 rounded-lg text-ws-500 hover:text-ws-700 hover:bg-ws-100 transition-colors"
-          aria-label={`Notifications (${demoUnreadCount} unread)`}
+          aria-label={`Notifications (${unreadCount} unread)`}
         >
           <Bell size={18} />
-          {demoUnreadCount > 0 && (
+          {unreadCount > 0 && (
             <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-brand-500 rounded-full ring-2 ring-white" />
           )}
         </button>
@@ -143,14 +149,14 @@ export const TopNav: React.FC = () => {
           >
             {/* Avatar */}
             <div className="w-8 h-8 rounded-full rp-brand-gradient flex items-center justify-center text-white text-[12px] font-bold shrink-0">
-              {demoCurrentUser.initials}
+              {currentUser.initials}
             </div>
             <div className="hidden md:block text-left">
               <p className="text-[13px] font-semibold text-ws-800 leading-tight truncate max-w-[120px]">
-                {demoCurrentUser.name}
+                {currentUser.name}
               </p>
               <p className="text-[11px] text-ws-400 leading-tight truncate max-w-[120px]">
-                {demoCurrentUser.role}
+                {currentUser.jobTitle || currentUser.role}
               </p>
             </div>
             <ChevronDown
@@ -168,8 +174,8 @@ export const TopNav: React.FC = () => {
             >
               {/* User info header */}
               <div className="px-4 py-3 border-b border-ws-100">
-                <p className="text-[13px] font-semibold text-ws-800">{demoCurrentUser.name}</p>
-                <p className="text-[12px] text-ws-400 mt-0.5">{demoCurrentUser.email}</p>
+                <p className="text-[13px] font-semibold text-ws-800">{currentUser.name}</p>
+                <p className="text-[12px] text-ws-400 mt-0.5">{currentUser.email}</p>
               </div>
 
               {/* Menu items */}
@@ -177,13 +183,12 @@ export const TopNav: React.FC = () => {
                 <DropdownItem
                   icon={User}
                   label="Your Profile"
-                  onClick={() => { setUserDropdownOpen(false); info('Profile', 'Profile settings coming soon.') }}
+                  onClick={() => { setUserDropdownOpen(false); navigate('/settings') }}
                 />
                 <DropdownItem
                   icon={Settings}
                   label="Settings"
-                  onClick={() => { setUserDropdownOpen(false) }}
-                  href="/settings"
+                  onClick={() => { setUserDropdownOpen(false); navigate('/settings') }}
                 />
                 <DropdownItem
                   icon={Zap}
@@ -197,7 +202,7 @@ export const TopNav: React.FC = () => {
                   icon={LogOut}
                   label="Sign out"
                   variant="danger"
-                  onClick={() => { setUserDropdownOpen(false); info('Sign out', 'Sign out functionality coming soon.') }}
+                  onClick={() => { setUserDropdownOpen(false); info('Demo Session', 'Frontend demonstration mode — no active server session.') }}
                 />
               </div>
             </div>

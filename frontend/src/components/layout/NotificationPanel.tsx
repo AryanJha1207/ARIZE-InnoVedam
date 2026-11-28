@@ -1,42 +1,54 @@
-import React, { useState } from 'react'
+import React from 'react'
+import { useNavigate } from 'react-router'
 import { X, Bell, CheckCircle2, AlertCircle, Info, Zap, Circle } from 'lucide-react'
 import { useLayout } from '@/context/layout'
 import { useRippleToast } from '@/context/toast'
-import { demoNotifications, type DemoNotification } from '@/data/demo'
+import { useRippleStore } from '@/context/rippleStore'
+import type { NotificationRecord } from '@/pages/ripple/Notifications/data'
 import { cn } from '@/lib/cn'
 
-const typeConfig: Record<
-  DemoNotification['type'],
-  { icon: React.FC<{ className?: string }>, iconClass: string }
+const categoryConfig: Record<
+  NotificationRecord['category'],
+  { icon: React.FC<{ className?: string }>; iconClass: string }
 > = {
-  decision_approved:  { icon: CheckCircle2, iconClass: 'text-success-600' },
-  impact_alert:       { icon: Zap,          iconClass: 'text-brand-500' },
-  task_assigned:      { icon: Circle,       iconClass: 'text-violet-500' },
-  reversal_required:  { icon: AlertCircle,  iconClass: 'text-warning-600' },
-  review_needed:      { icon: Info,         iconClass: 'text-brand-600' },
+  decision_update:  { icon: CheckCircle2, iconClass: 'text-success-600' },
+  approval_request: { icon: Info,         iconClass: 'text-brand-600' },
+  task_assignment:  { icon: Circle,       iconClass: 'text-violet-500' },
+  reversal_alert:   { icon: AlertCircle,  iconClass: 'text-warning-600' },
+  acknowledgement:  { icon: Zap,          iconClass: 'text-brand-500' },
 }
 
-const priorityBadge: Record<DemoNotification['priority'], string> = {
-  high:   'bg-danger-100 text-danger-700',
-  medium: 'bg-warning-100 text-warning-700',
-  low:    'bg-ws-100 text-ws-500',
+const priorityBadge: Record<NotificationRecord['priority'], string> = {
+  critical: 'bg-danger-100 text-danger-700',
+  high:     'bg-danger-100 text-danger-700',
+  medium:   'bg-warning-100 text-warning-700',
+  low:      'bg-ws-100 text-ws-500',
 }
 
 export const NotificationPanel: React.FC = () => {
+  const navigate = useNavigate()
   const { notificationPanelOpen, setNotificationPanelOpen } = useLayout()
   const { success } = useRippleToast()
-  const [notifications, setNotifications] = useState(demoNotifications)
+  const { notifications, markNotificationRead, markAllNotificationsRead } = useRippleStore()
 
   const unread = notifications.filter((n) => !n.read)
   const read = notifications.filter((n) => n.read)
 
-  const markAllRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
+  const handleMarkAllRead = () => {
+    markAllNotificationsRead()
     success('Notifications', 'All notifications marked as read.')
   }
 
-  const markRead = (id: string) => {
-    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)))
+  const handleItemClick = (n: NotificationRecord) => {
+    markNotificationRead(n.id)
+    setNotificationPanelOpen(false)
+    if (n.relatedDecisionId) {
+      navigate(`/decisions?decision=${encodeURIComponent(n.relatedDecisionId)}`)
+    } else if (n.relatedTaskId) {
+      navigate(`/my-tasks?task=${encodeURIComponent(n.relatedTaskId)}`)
+    } else {
+      navigate('/notifications')
+    }
   }
 
   if (!notificationPanelOpen) return null
@@ -71,7 +83,7 @@ export const NotificationPanel: React.FC = () => {
           <div className="flex items-center gap-2">
             {unread.length > 0 && (
               <button
-                onClick={markAllRead}
+                onClick={handleMarkAllRead}
                 className="text-[12px] font-medium text-brand-600 hover:text-brand-700 transition-colors px-2 py-1 rounded hover:bg-brand-50"
               >
                 Mark all read
@@ -99,7 +111,7 @@ export const NotificationPanel: React.FC = () => {
               </div>
               <div className="divide-y divide-ws-100">
                 {unread.map((n) => (
-                  <NotificationItem key={n.id} notification={n} onRead={markRead} />
+                  <NotificationItem key={n.id} notification={n} onClick={() => handleItemClick(n)} />
                 ))}
               </div>
             </div>
@@ -115,7 +127,7 @@ export const NotificationPanel: React.FC = () => {
               </div>
               <div className="divide-y divide-ws-100">
                 {read.map((n) => (
-                  <NotificationItem key={n.id} notification={n} onRead={markRead} />
+                  <NotificationItem key={n.id} notification={n} onClick={() => handleItemClick(n)} />
                 ))}
               </div>
             </div>
@@ -133,8 +145,11 @@ export const NotificationPanel: React.FC = () => {
         {/* Footer */}
         <div className="px-5 py-4 border-t border-ws-200 shrink-0">
           <button
-            onClick={() => setNotificationPanelOpen(false)}
-            className="w-full text-center text-[13px] font-medium text-brand-600 hover:text-brand-700 transition-colors"
+            onClick={() => {
+              setNotificationPanelOpen(false)
+              navigate('/notifications')
+            }}
+            className="w-full text-center text-[13px] font-medium text-brand-600 hover:text-brand-700 transition-colors cursor-pointer"
           >
             View all in Notifications →
           </button>
@@ -145,10 +160,10 @@ export const NotificationPanel: React.FC = () => {
 }
 
 const NotificationItem: React.FC<{
-  notification: DemoNotification
-  onRead: (id: string) => void
-}> = ({ notification: n, onRead }) => {
-  const cfg = typeConfig[n.type]
+  notification: NotificationRecord
+  onClick: () => void
+}> = ({ notification: n, onClick }) => {
+  const cfg = categoryConfig[n.category]
 
   return (
     <div
@@ -156,12 +171,11 @@ const NotificationItem: React.FC<{
         'flex gap-3 px-5 py-4 cursor-pointer transition-colors duration-100',
         !n.read ? 'bg-brand-50/40 hover:bg-brand-50/70' : 'hover:bg-ws-50',
       )}
-      onClick={() => onRead(n.id)}
+      onClick={onClick}
       role="button"
       tabIndex={0}
-      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onRead(n.id) }}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onClick() }}
     >
-      {/* Icon */}
       <div
         className={cn(
           'w-9 h-9 rounded-full flex items-center justify-center shrink-0 mt-0.5',
@@ -171,7 +185,6 @@ const NotificationItem: React.FC<{
         <cfg.icon className={cn('w-4 h-4', !n.read ? cfg.iconClass : 'text-ws-400')} />
       </div>
 
-      {/* Content */}
       <div className="flex-1 min-w-0">
         <div className="flex items-start justify-between gap-2">
           <p className={cn('text-[13px] leading-tight', n.read ? 'text-ws-700' : 'text-ws-900 font-semibold')}>
@@ -179,9 +192,9 @@ const NotificationItem: React.FC<{
           </p>
           {!n.read && <span className="w-2 h-2 bg-brand-500 rounded-full shrink-0 mt-1" />}
         </div>
-        <p className="text-[12px] text-ws-500 mt-1 leading-relaxed line-clamp-2">{n.message}</p>
+        <p className="text-[12px] text-ws-500 mt-1 leading-relaxed line-clamp-2">{n.shortDescription}</p>
         <div className="flex items-center gap-2 mt-2">
-          <span className="text-[11px] text-ws-400">{n.time}</span>
+          <span className="text-[11px] text-ws-400">{n.dateGroup}</span>
           <span className={cn('text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded', priorityBadge[n.priority])}>
             {n.priority}
           </span>

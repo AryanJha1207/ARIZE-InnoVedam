@@ -21,7 +21,18 @@ interface LayoutContextType {
 const LayoutContext = createContext<LayoutContextType | null>(null)
 
 export const LayoutProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      const raw = localStorage.getItem('ripple_settings_v1')
+      if (raw) {
+        const parsed = JSON.parse(raw)
+        return Boolean(parsed?.appearance?.sidebarCollapsedDefault)
+      }
+    } catch {
+      // ignore
+    }
+    return false
+  })
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [notificationPanelOpen, setNotificationPanelOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)

@@ -7,8 +7,10 @@
 
 import React, { useState, useMemo, useEffect } from 'react'
 import { useSearchParams } from 'react-router'
-import { DEMO_TASKS, DEMO_PERSONAL_METRICS } from './data'
+import { DEMO_PERSONAL_METRICS } from './data'
 import type { TaskRecord, TaskStatus, TaskPriority, TaskCategory } from './data'
+import { useRippleStore } from '@/context/rippleStore'
+import { useRippleToast } from '@/context/toast'
 import { TasksHeader } from './components/TasksHeader'
 import { TaskMetricCards } from './components/TaskMetricCards'
 import { TaskFilters, type ViewMode } from './components/TaskFilters'
@@ -18,9 +20,10 @@ import { TaskDetailDrawer } from './components/TaskDetailDrawer'
 
 const MyTasks: React.FC = () => {
   const [searchParams] = useSearchParams()
+  const toast = useRippleToast()
+  const { tasks, updateTaskStatus } = useRippleStore()
 
   // State
-  const [tasks, setTasks] = useState<TaskRecord[]>(DEMO_TASKS)
   const [selectedTask, setSelectedTask] = useState<TaskRecord | null>(null)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<TaskStatus | 'all'>('all')
@@ -40,10 +43,21 @@ const MyTasks: React.FC = () => {
   // Computed metrics
   const metrics = useMemo(() => {
     const today = new Date().toDateString()
+    const totalAssigned = tasks.length
+    const completed = tasks.filter((t) => t.status === 'completed').length
+    const inProgress = tasks.filter((t) => t.status === 'in_progress').length
     const overdue = tasks.filter(
       (t) => t.status !== 'completed' && new Date(t.dueDate) < new Date(today),
     ).length
-    return { ...DEMO_PERSONAL_METRICS, overdue }
+    const completionRate = totalAssigned > 0 ? Math.round((completed / totalAssigned) * 100) : 0
+    return {
+      ...DEMO_PERSONAL_METRICS,
+      totalAssigned,
+      completed,
+      inProgress,
+      overdue,
+      completionRate,
+    }
   }, [tasks])
 
   // Filtered tasks
@@ -80,34 +94,20 @@ const MyTasks: React.FC = () => {
   }
 
   const handleStatusChange = (id: string, status: TaskStatus) => {
-    setTasks((prev) =>
-      prev.map((t) =>
-        t.id === id
-          ? {
-              ...t,
-              status,
-              ...(status === 'completed'
-                ? {
-                    completedDate: new Date().toISOString().slice(0, 10),
-                    actualHours: t.estimatedHours,
-                  }
-                : {}),
-            }
-          : t,
-      ),
-    )
+    updateTaskStatus(id, status)
     // Update selected task if open
     setSelectedTask((prev) => (prev?.id === id ? { ...prev, status } : prev))
+    toast.success('Task Updated', `Status changed to ${status.replace('_', ' ')}.`)
   }
 
   const handleTaskClick = (task: TaskRecord) => {
-    // Always use fresh task from state
+    // Always use fresh task from store
     const fresh = tasks.find((t) => t.id === task.id) ?? task
     setSelectedTask(fresh)
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 flex flex-col gap-6">
       {/* Demo notice */}
       <div className="bg-amber-50 border border-amber-200 text-amber-800 text-xs px-4 py-2 rounded-lg">
         <span className="font-semibold">Demonstration data</span> — Task records are synthetic examples aligned with RIPPLE demo decisions. Not connected to any backend or hackathon dataset.

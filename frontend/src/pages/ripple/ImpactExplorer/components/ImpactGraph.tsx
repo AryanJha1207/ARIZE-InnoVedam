@@ -119,12 +119,12 @@ const ImpactGraphInner: React.FC<ImpactGraphInnerProps> = ({
         const isDimmed = selectedNodeId ? !connectedEdgeIds.has(e.id) : false
         const isDirect = e.impactType === 'direct'
         const stroke = isReversedScenario
-          ? '#94a3b8'
+          ? '#78909C'
           : isHighlighted
-          ? '#2563eb'
+          ? '#0D5B52'
           : isDirect
-          ? '#3b82f6'
-          : '#8b5cf6'
+          ? '#147368'
+          : '#477CA5'
 
         return {
           id: e.id,
@@ -138,7 +138,7 @@ const ImpactGraphInner: React.FC<ImpactGraphInnerProps> = ({
             strokeDasharray: isDirect ? undefined : '5 4',
             opacity: isDimmed ? 0.2 : 1,
           },
-          labelStyle: { fontSize: 10, fill: '#64748b', fontWeight: 600 },
+          labelStyle: { fontSize: 10, fill: '#526477', fontWeight: 600 },
           markerEnd: {
             type: MarkerType.ArrowClosed,
             color: stroke,
@@ -176,19 +176,19 @@ const ImpactGraphInner: React.FC<ImpactGraphInnerProps> = ({
         maxZoom={1.75}
         proOptions={{ hideAttribution: true }}
       >
-        <Background color="#e2e8f0" gap={18} size={1} />
+        <Background color="#DCE5E8" gap={18} size={1} />
         <Controls position="bottom-left" showInteractive={false} />
         <MiniMap
-          position="top-right"
+          position="bottom-right"
           nodeColor={(n) => {
             const d = n.data as unknown as ImpactNodeData
-            if (d?.severity === 'critical') return '#ef4444'
-            if (d?.severity === 'high') return '#f59e0b'
-            if (d?.impactType === 'indirect') return '#8b5cf6'
-            return '#3b82f6'
+            if (d?.severity === 'critical') return '#C34F55'
+            if (d?.severity === 'high') return '#B7791F'
+            if (d?.impactType === 'indirect') return '#477CA5'
+            return '#0D5B52'
           }}
-          maskColor="rgba(248, 250, 252, 0.75)"
-          className="!border !border-ws-200 !rounded-lg"
+          maskColor="rgba(245, 247, 248, 0.78)"
+          className="!border !border-ws-200 !rounded-lg !shadow-sm"
         />
       </ReactFlow>
     </div>

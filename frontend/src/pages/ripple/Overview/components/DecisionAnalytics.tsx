@@ -39,29 +39,29 @@ export const ActivityChart: React.FC<ActivityChartProps> = ({ data }) => (
         <AreaChart data={data} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
           <defs>
             <linearGradient id="gradCreated" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%"  stopColor="#2563eb" stopOpacity={0.15} />
-              <stop offset="95%" stopColor="#2563eb" stopOpacity={0} />
+              <stop offset="5%"  stopColor="#0D5B52" stopOpacity={0.18} />
+              <stop offset="95%" stopColor="#0D5B52" stopOpacity={0} />
             </linearGradient>
             <linearGradient id="gradApproved" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%"  stopColor="#16a34a" stopOpacity={0.12} />
-              <stop offset="95%" stopColor="#16a34a" stopOpacity={0} />
+              <stop offset="5%"  stopColor="#16836B" stopOpacity={0.14} />
+              <stop offset="95%" stopColor="#16836B" stopOpacity={0} />
             </linearGradient>
             <linearGradient id="gradReversed" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%"  stopColor="#dc2626" stopOpacity={0.1} />
-              <stop offset="95%" stopColor="#dc2626" stopOpacity={0} />
+              <stop offset="5%"  stopColor="#C34F55" stopOpacity={0.12} />
+              <stop offset="95%" stopColor="#C34F55" stopOpacity={0} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-          <XAxis dataKey="week" tick={{ fontSize: 11, fill: '#94a3b8' }} tickLine={false} axisLine={false} />
-          <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} tickLine={false} axisLine={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="#EDF1F4" vertical={false} />
+          <XAxis dataKey="week" tick={{ fontSize: 11, fill: '#78909C' }} tickLine={false} axisLine={false} />
+          <YAxis tick={{ fontSize: 11, fill: '#78909C' }} tickLine={false} axisLine={false} />
           <Tooltip content={<ChartTooltip />} />
           <Legend
             iconType="circle" iconSize={8}
-            formatter={(v) => <span style={{ color: '#64748b', fontSize: 12 }}>{v}</span>}
+            formatter={(v) => <span style={{ color: '#526477', fontSize: 12 }}>{v}</span>}
           />
-          <Area type="monotone" dataKey="created"  name="Created"  stroke="#2563eb" strokeWidth={2} fill="url(#gradCreated)" dot={false} activeDot={{ r: 4 }} />
-          <Area type="monotone" dataKey="approved" name="Approved" stroke="#16a34a" strokeWidth={2} fill="url(#gradApproved)" dot={false} activeDot={{ r: 4 }} />
-          <Area type="monotone" dataKey="reversed" name="Reversed" stroke="#dc2626" strokeWidth={2} fill="url(#gradReversed)" dot={false} activeDot={{ r: 4 }} />
+          <Area type="monotone" dataKey="created"  name="Created"  stroke="#0D5B52" strokeWidth={2} fill="url(#gradCreated)" dot={false} activeDot={{ r: 4 }} />
+          <Area type="monotone" dataKey="approved" name="Approved" stroke="#16836B" strokeWidth={2} fill="url(#gradApproved)" dot={false} activeDot={{ r: 4 }} />
+          <Area type="monotone" dataKey="reversed" name="Reversed" stroke="#C34F55" strokeWidth={2} fill="url(#gradReversed)" dot={false} activeDot={{ r: 4 }} />
         </AreaChart>
       </ResponsiveContainer>
     </div>
@@ -150,12 +150,12 @@ export const ImpactByTeamChart: React.FC<ImpactByTeamProps> = ({ data }) => (
     <div className="h-52">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} layout="vertical" margin={{ top: 0, right: 32, left: 0, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
-          <XAxis type="number" tick={{ fontSize: 11, fill: '#94a3b8' }} tickLine={false} axisLine={false} />
-          <YAxis type="category" dataKey="team" tick={{ fontSize: 11, fill: '#64748b' }} tickLine={false} axisLine={false} width={96} />
+          <CartesianGrid strokeDasharray="3 3" stroke="#EDF1F4" horizontal={false} />
+          <XAxis type="number" tick={{ fontSize: 11, fill: '#78909C' }} tickLine={false} axisLine={false} />
+          <YAxis type="category" dataKey="team" tick={{ fontSize: 11, fill: '#526477' }} tickLine={false} axisLine={false} width={96} />
           <Tooltip content={<ChartTooltip />} />
-          <Bar dataKey="affectedEmployees" name="Employees" fill="#2563eb" radius={[0, 4, 4, 0]} maxBarSize={16}>
-            <LabelList dataKey="affectedEmployees" position="right" style={{ fontSize: 11, fill: '#64748b', fontWeight: 600 }} />
+          <Bar dataKey="affectedEmployees" name="Employees" fill="#0D5B52" radius={[0, 4, 4, 0]} maxBarSize={16}>
+            <LabelList dataKey="affectedEmployees" position="right" style={{ fontSize: 11, fill: '#526477', fontWeight: 600 }} />
           </Bar>
         </BarChart>
       </ResponsiveContainer>

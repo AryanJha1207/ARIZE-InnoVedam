@@ -17,7 +17,8 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useLayout } from '@/context/layout'
-import { demoCurrentUser, demoUnreadCount } from '@/data/demo'
+import { useRippleSettings } from '@/context/settings'
+import { useRippleStore } from '@/context/rippleStore'
 import { cn } from '@/lib/cn'
 
 interface NavItem {
@@ -32,8 +33,8 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Overview',          to: '/overview',        icon: LayoutDashboard, group: 'main' },
   { label: 'Decisions',         to: '/decisions',       icon: FileCog,         group: 'main' },
   { label: 'Impact Explorer',   to: '/impact-explorer', icon: Network,         group: 'main' },
-  { label: 'Notifications',     to: '/notifications',   icon: Bell,            badge: demoUnreadCount, group: 'operations' },
-  { label: 'My Tasks',          to: '/my-tasks',        icon: ListChecks,      badge: 7, group: 'operations' },
+  { label: 'Notifications',     to: '/notifications',   icon: Bell,            group: 'operations' },
+  { label: 'My Tasks',          to: '/my-tasks',        icon: ListChecks,      group: 'operations' },
   { label: 'Employees & Teams', to: '/employees',       icon: Users,           group: 'management' },
   { label: 'Access Control',    to: '/access-control',  icon: ShieldCheck,     group: 'management' },
   { label: 'Audit History',     to: '/audit-history',   icon: ClipboardList,   group: 'system' },
@@ -49,6 +50,17 @@ const GROUP_LABELS: Record<string, string> = {
 
 export const Sidebar: React.FC = () => {
   const { sidebarCollapsed, toggleSidebar, mobileNavOpen, setMobileNavOpen } = useLayout()
+  const { settings } = useRippleSettings()
+  const { notifications, tasks } = useRippleStore()
+  const currentUser = settings.profile
+  const unreadCount = notifications.filter((n) => !n.read).length
+  const openTasksCount = tasks.filter((t) => t.status !== 'completed').length
+
+  const navItemsWithBadges = NAV_ITEMS.map((item) => {
+    if (item.to === '/notifications') return { ...item, badge: unreadCount || undefined }
+    if (item.to === '/my-tasks') return { ...item, badge: openTasksCount || undefined }
+    return item
+  })
 
   return (
     <>
@@ -123,7 +135,7 @@ export const Sidebar: React.FC = () => {
 
         {/* ── Navigation ── */}
         <nav className="flex-1 overflow-y-auto py-4 px-2 space-y-0.5" aria-label="Site navigation">
-          <NavItems items={NAV_ITEMS} collapsed={sidebarCollapsed} />
+          <NavItems items={navItemsWithBadges} collapsed={sidebarCollapsed} />
         </nav>
 
         {/* ── Bottom: User profile + collapse toggle ── */}
@@ -135,16 +147,16 @@ export const Sidebar: React.FC = () => {
               'hover:bg-navy-800/60 transition-colors duration-150 group',
               sidebarCollapsed && 'justify-center',
             )}
-            title={sidebarCollapsed ? demoCurrentUser.name : undefined}
+            title={sidebarCollapsed ? currentUser.name : undefined}
           >
-            <Avatar initials={demoCurrentUser.initials} size="sm" />
+            <Avatar initials={currentUser.initials} size="sm" />
             {!sidebarCollapsed && (
               <div className="flex-1 min-w-0">
                 <p className="text-white text-[13px] font-semibold truncate leading-tight">
-                  {demoCurrentUser.name}
+                  {currentUser.name}
                 </p>
                 <p className="text-navy-400 text-[11px] truncate leading-tight mt-0.5">
-                  {demoCurrentUser.role}
+                  {currentUser.jobTitle || currentUser.role}
                 </p>
               </div>
             )}
@@ -198,8 +210,8 @@ const NavItems: React.FC<{ items: NavItem[]; collapsed: boolean }> = ({ items, c
         return (
           <React.Fragment key={item.to}>
             {showLabel && (
-              <div className="px-3 pt-4 pb-1">
-                <span className="text-navy-600 text-[10px] font-semibold uppercase tracking-widest">
+              <div className="px-3 pt-4 pb-1.5">
+                <span className="text-navy-400 text-[10px] font-semibold uppercase tracking-widest">
                   {GROUP_LABELS[item.group ?? '']}
                 </span>
               </div>
@@ -209,24 +221,24 @@ const NavItems: React.FC<{ items: NavItem[]; collapsed: boolean }> = ({ items, c
               to={item.to}
               title={collapsed ? item.label : undefined}
               className={cn(
-                'flex items-center rounded-lg transition-all duration-150 group relative',
-                collapsed ? 'justify-center p-2.5' : 'gap-3 px-3 py-2.5',
+                'flex items-center h-10 rounded-lg transition-all duration-150 group relative',
+                collapsed ? 'justify-center px-0' : 'gap-3 px-3',
                 isActive
-                  ? 'rp-nav-active bg-brand-600/10 text-brand-400'
-                  : 'text-navy-400 hover:text-white hover:bg-navy-800/60',
+                  ? 'rp-nav-active bg-brand-600/20 text-white'
+                  : 'text-navy-300 hover:text-white hover:bg-navy-800/70',
               )}
               aria-current={isActive ? 'page' : undefined}
             >
               <item.icon
                 size={18}
                 className={cn(
-                  'shrink-0 transition-colors',
-                  isActive ? 'text-brand-400' : 'text-navy-500 group-hover:text-white',
+                  'shrink-0 transition-transform duration-150 group-hover:scale-105',
+                  isActive ? 'text-brand-300' : 'text-navy-400 group-hover:text-white',
                 )}
               />
 
               {!collapsed && (
-                <span className={cn('text-[13.5px] font-medium flex-1 truncate', isActive && 'font-semibold')}>
+                <span className={cn('text-[13.5px] font-medium flex-1 truncate', isActive && 'font-semibold text-white')}>
                   {item.label}
                 </span>
               )}
@@ -235,10 +247,10 @@ const NavItems: React.FC<{ items: NavItem[]; collapsed: boolean }> = ({ items, c
               {item.badge !== undefined && item.badge > 0 && (
                 <span
                   className={cn(
-                    'rounded-full text-[10px] font-bold leading-none flex items-center justify-center',
+                    'rounded-full text-[10px] font-bold leading-none flex items-center justify-center tabular-nums',
                     collapsed
                       ? 'absolute top-1.5 right-1.5 w-4 h-4 bg-brand-500 text-white'
-                      : 'w-5 h-5 bg-brand-500/20 text-brand-400 shrink-0',
+                      : 'min-w-[20px] h-5 px-1.5 bg-brand-600/30 text-brand-200 shrink-0',
                   )}
                 >
                   {item.badge > 99 ? '99+' : item.badge}

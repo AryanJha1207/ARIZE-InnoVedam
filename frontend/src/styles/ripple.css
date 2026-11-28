@@ -1,6 +1,6 @@
 /* ─────────────────────────────────────────────────────────────────────────
    RIPPLE  –  Enterprise Decision Intelligence Platform
-   Premium Design System  v1.0
+   Official Brand Design System  v2.0
    ───────────────────────────────────────────────────────────────────────── */
 
 @import "@fontsource-variable/inter";
@@ -11,84 +11,88 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
-/* ── Design Tokens ── */
+/* ── Official RIPPLE Design Tokens ── */
 @theme {
-  /* Navy Sidebar Palette */
-  --color-navy-950: #030712;
-  --color-navy-900: #0f172a;
-  --color-navy-850: #131c2e;
-  --color-navy-800: #1e293b;
-  --color-navy-750: #243044;
-  --color-navy-700: #2d3f57;
-  --color-navy-600: #3b5069;
-  --color-navy-500: #4f697f;
-  --color-navy-400: #698599;
-  --color-navy-300: #8ba4b6;
-  --color-navy-200: #b4c6d4;
-  --color-navy-100: #d5e3ec;
-  --color-navy-50:  #edf4f8;
+  /* Midnight Navy & Deep Ocean Sidebar / Dark Palette */
+  --color-navy-950: #0D1E28;
+  --color-navy-900: #142C3A; /* Official Midnight Navy */
+  --color-navy-850: #153340;
+  --color-navy-800: #173B45; /* Official Deep Ocean */
+  --color-navy-750: #1E3947;
+  --color-navy-700: #263746; /* Official Charcoal */
+  --color-navy-600: #3A5060;
+  --color-navy-500: #526477; /* Official Steel Slate */
+  --color-navy-400: #78909C; /* Official Muted Steel */
+  --color-navy-300: #A8B6BC; /* Official Cool Gray */
+  --color-navy-200: #C5D1D6;
+  --color-navy-100: #DCE5E8; /* Official Soft Platinum */
+  --color-navy-50:  #F5F7F8; /* Official Platinum Mist */
 
-  /* Workspace Surface */
-  --color-ws-50:  #f8fafc;
-  --color-ws-100: #f1f5f9;
-  --color-ws-200: #e2e8f0;
-  --color-ws-300: #cbd5e1;
-  --color-ws-400: #94a3b8;
-  --color-ws-500: #64748b;
-  --color-ws-600: #475569;
-  --color-ws-700: #334155;
-  --color-ws-800: #1e293b;
-  --color-ws-900: #0f172a;
+  /* Workspace Surface & Slate Neutrals */
+  --color-ws-50:  #F5F7F8; /* Official Platinum Mist */
+  --color-ws-100: #EDF1F4; /* Official Light Slate */
+  --color-ws-200: #DCE5E8; /* Official Soft Platinum */
+  --color-ws-300: #C5D1D6;
+  --color-ws-400: #A8B6BC; /* Official Cool Gray */
+  --color-ws-500: #78909C; /* Official Muted Steel */
+  --color-ws-600: #526477; /* Official Steel Slate */
+  --color-ws-700: #263746; /* Official Charcoal */
+  --color-ws-800: #173B45; /* Official Deep Ocean */
+  --color-ws-900: #142C3A; /* Official Midnight Navy */
 
-  /* Blue Accent */
-  --color-brand-50:  #eff6ff;
-  --color-brand-100: #dbeafe;
-  --color-brand-200: #bfdbfe;
-  --color-brand-300: #93c5fd;
-  --color-brand-400: #60a5fa;
-  --color-brand-500: #3b82f6;
-  --color-brand-600: #2563eb;
-  --color-brand-700: #1d4ed8;
-  --color-brand-800: #1e40af;
-  --color-brand-900: #1e3a8a;
+  /* Brand Primary: Deep Forest Teal (#0D5B52) */
+  --color-brand-50:  #E8F1EF; /* Official Pale Teal */
+  --color-brand-100: #CCE0DC;
+  --color-brand-200: #9EC4BD;
+  --color-brand-300: #6CA69C;
+  --color-brand-400: #3E887C;
+  --color-brand-500: #147368;
+  --color-brand-600: #0D5B52; /* Official Deep Forest Teal */
+  --color-brand-700: #0A4942;
+  --color-brand-800: #073832;
+  --color-brand-900: #052824;
 
-  /* Violet Accent */
-  --color-violet-50:  #f5f3ff;
-  --color-violet-100: #ede9fe;
-  --color-violet-200: #ddd6fe;
-  --color-violet-300: #c4b5fd;
-  --color-violet-400: #a78bfa;
-  --color-violet-500: #8b5cf6;
-  --color-violet-600: #7c3aed;
-  --color-violet-700: #6d28d9;
-  --color-violet-800: #5b21b6;
-  --color-violet-900: #4c1d95;
+  /* Secondary Brand Slate-Blue (Replaces bright violet with restrained Ocean-Info) */
+  --color-violet-50:  #EFF5FA;
+  --color-violet-100: #DCE8F2;
+  --color-violet-200: #B9D1E5;
+  --color-violet-300: #8EB6D6;
+  --color-violet-400: #6498C2;
+  --color-violet-500: #477CA5; /* Official Information */
+  --color-violet-600: #39678C;
+  --color-violet-700: #2C5270;
+  --color-violet-800: #1F3C54;
+  --color-violet-900: #142C3A;
 
-  /* Status */
-  --color-success-50:  #f0fdf4;
-  --color-success-100: #dcfce7;
-  --color-success-500: #22c55e;
-  --color-success-600: #16a34a;
-  --color-success-700: #15803d;
+  /* Semantic: Success (#16836B) */
+  --color-success-50:  #EAF5F2;
+  --color-success-100: #CCE8DF;
+  --color-success-500: #16836B;
+  --color-success-600: #16836B;
+  --color-success-700: #106351;
 
-  --color-warning-50:  #fffbeb;
-  --color-warning-100: #fef3c7;
-  --color-warning-500: #f59e0b;
-  --color-warning-600: #d97706;
-  --color-warning-700: #b45309;
+  /* Semantic: Warning (#B7791F) */
+  --color-warning-50:  #FDF7EC;
+  --color-warning-100: #F8E8C8;
+  --color-warning-500: #B7791F;
+  --color-warning-600: #B7791F;
+  --color-warning-700: #925F16;
 
-  --color-danger-50:  #fef2f2;
-  --color-danger-100: #fee2e2;
-  --color-danger-500: #ef4444;
-  --color-danger-600: #dc2626;
-  --color-danger-700: #b91c1c;
+  /* Semantic: Error / Danger (#C34F55) */
+  --color-danger-50:  #FDF2F2;
+  --color-danger-100: #F8D8DA;
+  --color-danger-500: #C34F55;
+  --color-danger-600: #C34F55;
+  --color-danger-700: #A03A40;
 
-  --color-info-50:  #eff6ff;
-  --color-info-100: #dbeafe;
-  --color-info-500: #3b82f6;
-  --color-info-600: #2563eb;
+  /* Semantic: Information (#477CA5) */
+  --color-info-50:  #EFF5FA;
+  --color-info-100: #D6E6F2;
+  --color-info-500: #477CA5;
+  --color-info-600: #477CA5;
 
   /* Typography Scale */
   --font-size-2xs: 0.625rem;   /* 10px */
@@ -101,7 +105,7 @@
   --font-size-3xl: 1.875rem;   /* 30px */
   --font-size-4xl: 2.25rem;    /* 36px */
 
-  /* Radius — prefixed rp- to avoid collision with legacy tokens */
+  /* Radius */
   --radius-rp-xs:  2px;
   --radius-rp-sm:  4px;
   --radius-rp-md:  6px;
@@ -111,16 +115,16 @@
   --radius-rp-3xl: 24px;
   --radius-rp-full: 9999px;
 
-  /* Shadows */
-  --shadow-xs:  0 1px 2px 0 rgb(0 0 0 / 0.04);
-  --shadow-sm:  0 1px 3px 0 rgb(0 0 0 / 0.07), 0 1px 2px -1px rgb(0 0 0 / 0.07);
-  --shadow-md:  0 4px 6px -1px rgb(0 0 0 / 0.07), 0 2px 4px -2px rgb(0 0 0 / 0.07);
-  --shadow-lg:  0 10px 15px -3px rgb(0 0 0 / 0.07), 0 4px 6px -4px rgb(0 0 0 / 0.07);
-  --shadow-xl:  0 20px 25px -5px rgb(0 0 0 / 0.09), 0 8px 10px -6px rgb(0 0 0 / 0.09);
-  --shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.18);
+  /* Restrained Enterprise Shadows */
+  --shadow-xs:  0 1px 2px 0 rgb(20 44 58 / 0.04);
+  --shadow-sm:  0 1px 3px 0 rgb(20 44 58 / 0.06), 0 1px 2px -1px rgb(20 44 58 / 0.05);
+  --shadow-md:  0 4px 10px -2px rgb(20 44 58 / 0.07), 0 2px 4px -2px rgb(20 44 58 / 0.04);
+  --shadow-lg:  0 10px 20px -4px rgb(20 44 58 / 0.08), 0 4px 8px -4px rgb(20 44 58 / 0.04);
+  --shadow-xl:  0 20px 28px -6px rgb(20 44 58 / 0.11), 0 8px 12px -6px rgb(20 44 58 / 0.06);
+  --shadow-2xl: 0 24px 48px -12px rgb(20 44 58 / 0.20);
 
   /* Transitions */
-  --ease-default: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-default: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in:      cubic-bezier(0.4, 0, 1, 1);
   --ease-out:     cubic-bezier(0, 0, 0.2, 1);
   --ease-spring:  cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -135,17 +139,24 @@
   background: transparent;
 }
 .ripple-shell ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #C5D1D6;
   border-radius: 999px;
 }
 .ripple-shell ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #78909C;
 }
 
 /* ── Focus ring ── */
 .ripple-shell *:focus-visible {
-  outline: 2px solid #3b82f6;
+  outline: 2px solid #0D5B52;
   outline-offset: 2px;
+}
+
+.ripple-shell select.appearance-none {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  background-image: none;
 }
 
 /* ── Sidebar nav active indicator ── */
@@ -160,29 +171,29 @@
   transform: translateY(-50%);
   width: 3px;
   height: 60%;
-  background: #3b82f6;
+  background: #3E887C;
   border-radius: 0 2px 2px 0;
 }
 
-/* ── Gradient brand accent ── */
+/* ── Official Brand Gradient (Midnight Navy -> Deep Forest Teal) ── */
 .rp-brand-gradient {
-  background: linear-gradient(135deg, #3b82f6 0%, #7c3aed 100%);
+  background: linear-gradient(135deg, #142C3A 0%, #0D5B52 100%);
 }
 
 /* ── Glass card effect for overlays ── */
 .rp-glass {
-  background: rgba(255, 255, 255, 0.95);
+  background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }
 
 /* ── Smooth sidebar transition ── */
 .rp-sidebar {
-  transition: width 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: width;
 }
 
-/* ── Overlay animation ── */
+/* ── Overlay & Ripple Animations ── */
 @keyframes rp-slide-in-right {
   from { transform: translateX(100%); opacity: 0; }
   to   { transform: translateX(0);    opacity: 1; }
@@ -192,15 +203,78 @@
   to   { transform: translateX(0);     opacity: 1; }
 }
 @keyframes rp-fade-in {
-  from { opacity: 0; transform: translateY(-8px) scale(0.98); }
+  from { opacity: 0; transform: translateY(-6px) scale(0.985); }
   to   { opacity: 1; transform: translateY(0)    scale(1); }
 }
 @keyframes rp-toast-in {
-  from { opacity: 0; transform: translateY(16px) scale(0.95); }
+  from { opacity: 0; transform: translateY(14px) scale(0.96); }
   to   { opacity: 1; transform: translateY(0)    scale(1); }
 }
+@keyframes rp-ripple-ring {
+  0%   { transform: scale(0.7); opacity: 0.7; }
+  100% { transform: scale(1.8); opacity: 0; }
+}
 
-.rp-slide-in-right { animation: rp-slide-in-right 220ms cubic-bezier(0.4, 0, 0.2, 1) forwards; }
-.rp-slide-in-left  { animation: rp-slide-in-left  220ms cubic-bezier(0.4, 0, 0.2, 1) forwards; }
-.rp-fade-in        { animation: rp-fade-in         180ms cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+.rp-slide-in-right { animation: rp-slide-in-right 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.rp-slide-in-left  { animation: rp-slide-in-left  220ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.rp-fade-in        { animation: rp-fade-in         180ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 .rp-toast-in       { animation: rp-toast-in        220ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+
+/* ── Impact Explorer selected node subtle glow ── */
+.rp-node-glow {
+  box-shadow: 0 0 0 3px rgba(13, 91, 82, 0.16), 0 10px 20px -4px rgba(20, 44, 58, 0.14);
+}
+
+/* ── Dark Theme Overrides (Midnight Navy / Deep Ocean / Charcoal) ── */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-ws-50:  #142C3A; /* Midnight Navy primary background */
+  --color-ws-100: #173B45; /* Deep Ocean secondary surface */
+  --color-ws-200: #263746; /* Charcoal borders & dividers */
+  --color-ws-300: #3A5060;
+  --color-ws-400: #78909C; /* Muted Steel */
+  --color-ws-500: #A8B6BC; /* Cool Gray */
+  --color-ws-600: #C5D1D6;
+  --color-ws-700: #DCE5E8;
+  --color-ws-800: #EDF1F4;
+  --color-ws-900: #FFFFFF; /* Pure White headings */
+}
+
+:root[data-theme="dark"] .ripple-shell .bg-white {
+  background-color: #173B45;
+}
+:root[data-theme="dark"] .ripple-shell .bg-white\/95 {
+  background-color: rgba(23, 59, 69, 0.95);
+}
+:root[data-theme="dark"] .ripple-shell select,
+:root[data-theme="dark"] .ripple-shell input,
+:root[data-theme="dark"] .ripple-shell textarea {
+  background-color: #142C3A;
+  color: #FFFFFF;
+  border-color: #263746;
+}
+:root[data-theme="dark"] .ripple-shell .border-ws-100,
+:root[data-theme="dark"] .ripple-shell .border-ws-200 {
+  border-color: #263746;
+}
+:root[data-theme="dark"] .ripple-shell .hover\:bg-ws-50:hover {
+  background-color: #1E3947;
+}
+:root[data-theme="dark"] .ripple-shell .bg-ws-50 {
+  background-color: #142C3A;
+}
+
+/* ── Compact Density Mode ── */
+:root[data-density="compact"] .ripple-shell main {
+  font-size: 0.9375rem;
+}
+
+/* ── Accessibility: Reduced Motion ── */
+@media (prefers-reduced-motion: reduce) {
+  .rp-slide-in-right,
+  .rp-slide-in-left,
+  .rp-fade-in,
+  .rp-toast-in {
+    animation: none !important;
+  }
+}

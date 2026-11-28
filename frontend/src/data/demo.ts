@@ -56,69 +56,70 @@ export const demoTeamMembers: DemoUser[] = [
   { id: 'U010', name: 'Amara Nwosu',    email: 'a.nwosu@acme-corp.com',   role: 'Data Analyst',           department: 'Analytics',        initials: 'AN' },
 ]
 
-// Unread notifications with realistic content
+// Unread notifications with realistic content aligned with RIPPLE demo records
 export const demoNotifications: DemoNotification[] = [
   {
     id: 'N001',
     type: 'decision_approved',
-    title: 'Decision approved',
-    message: 'Q4 budget reallocation for Project Phoenix has been approved. 7 teams are affected.',
+    title: 'Decision approved: DEC-2026-014',
+    message: 'Cloud Migration Strategy Q1 2026 has been approved. 4 teams and 14 work items are affected.',
     time: '2 minutes ago',
     read: false,
     priority: 'high',
-    decisionId: 'D-2024-089',
+    decisionId: 'DEC-2026-014',
   },
   {
     id: 'N002',
     type: 'impact_alert',
     title: 'High-impact ripple detected',
-    message: 'Vendor contract renegotiation is impacting 12 downstream milestones across 4 programs.',
+    message: 'Budget Reallocation 2026 (DEC-2026-012) is impacting downstream deliverables across Sales & HR.',
     time: '18 minutes ago',
     read: false,
     priority: 'high',
-    decisionId: 'D-2024-087',
+    decisionId: 'DEC-2026-012',
   },
   {
     id: 'N003',
     type: 'task_assigned',
-    title: 'Action required',
-    message: 'You have been assigned to acknowledge the workforce restructuring notice.',
+    title: 'Action required: TSK-2026-001',
+    message: 'Migrate production databases to cloud infrastructure is awaiting progress updates.',
     time: '1 hour ago',
     read: false,
     priority: 'medium',
+    decisionId: 'DEC-2026-014',
   },
   {
     id: 'N004',
     type: 'review_needed',
-    title: 'Review requested',
-    message: 'Marcus Webb has requested your approval on the Platform Architecture decision.',
+    title: 'Review requested: DEC-2026-011',
+    message: 'Go-to-Market Pivot — APAC Region has pending stakeholder acknowledgements.',
     time: '3 hours ago',
     read: true,
     priority: 'medium',
-    decisionId: 'D-2024-085',
+    decisionId: 'DEC-2026-011',
   },
   {
     id: 'N005',
     type: 'reversal_required',
-    title: 'Reversal impact notice',
-    message: 'Decision D-2024-079 has been reversed. Please review associated tasks.',
+    title: 'Reversal impact notice: DEC-2026-009',
+    message: 'Vendor Contract Termination — Infra has been reversed. Please review associated tasks.',
     time: 'Yesterday, 4:12 PM',
     read: true,
     priority: 'low',
-    decisionId: 'D-2024-079',
+    decisionId: 'DEC-2026-009',
   },
 ]
 
 export const demoUnreadCount = demoNotifications.filter((n) => !n.read).length
 
-// Quick search results
+// Quick search results aligned with actual RIPPLE routes & IDs
 export const demoSearchResults: DemoSearchResult[] = [
-  { id: 'S1', type: 'decision', title: 'Q4 Budget Reallocation',         subtitle: 'Approved · 7 teams affected',     href: '/decisions' },
-  { id: 'S2', type: 'decision', title: 'Vendor Contract Renegotiation',  subtitle: 'Under Review · High Impact',       href: '/decisions' },
-  { id: 'S3', type: 'decision', title: 'Platform Architecture Overhaul', subtitle: 'Pending Approval',                 href: '/decisions' },
-  { id: 'S4', type: 'employee', title: 'Marcus Webb',                    subtitle: 'Engineering Manager',              href: '/employees' },
-  { id: 'S5', type: 'employee', title: 'Priya Sharma',                   subtitle: 'Product Manager',                  href: '/employees' },
-  { id: 'S6', type: 'program',  title: 'Project Phoenix',                subtitle: '8 decisions · 23 work items',      href: '/impact-explorer' },
-  { id: 'S7', type: 'program',  title: 'Platform Modernization',         subtitle: '4 decisions · 15 work items',      href: '/impact-explorer' },
-  { id: 'S8', type: 'task',     title: 'Acknowledge restructuring notice', subtitle: 'Assigned to you · Overdue',      href: '/my-tasks' },
+  { id: 'S1', type: 'decision', title: 'DEC-2026-014 · Cloud Migration Strategy Q1 2026', subtitle: 'Approved · 4 teams affected', href: '/decisions?decision=DEC-2026-014' },
+  { id: 'S2', type: 'decision', title: 'DEC-2026-012 · Budget Reallocation 2026', subtitle: 'Approved · High Impact', href: '/decisions?decision=DEC-2026-012' },
+  { id: 'S3', type: 'decision', title: 'DEC-2026-009 · Vendor Contract Termination — Infra', subtitle: 'Reversed · Historical Record', href: '/decisions?decision=DEC-2026-009' },
+  { id: 'S4', type: 'employee', title: 'Marcus Webb', subtitle: 'CFO · Financial Planning', href: '/employees' },
+  { id: 'S5', type: 'employee', title: 'Priya Kapoor', subtitle: 'CTO · Cloud & Infrastructure', href: '/employees' },
+  { id: 'S6', type: 'program',  title: 'Cloud Migration Impact Graph', subtitle: 'DEC-2026-014 · 14 nodes', href: '/impact-explorer?decision=DEC-2026-014' },
+  { id: 'S7', type: 'program',  title: 'Budget Reallocation Impact Graph', subtitle: 'DEC-2026-012 · 3 teams', href: '/impact-explorer?decision=DEC-2026-012' },
+  { id: 'S8', type: 'task',     title: 'TSK-2026-001 · Migrate production databases', subtitle: 'In Progress · Critical', href: '/my-tasks?task=TSK-2026-001' },
 ]

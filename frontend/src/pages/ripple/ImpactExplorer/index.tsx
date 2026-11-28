@@ -4,6 +4,7 @@ import { Info } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { useRippleToast } from '@/context/toast'
+import { useRippleStore } from '@/context/rippleStore'
 import { impactScenarios, type DecisionImpactScenario } from './data'
 import { ExplorerHeader } from './components/ExplorerHeader'
 import { ImpactSummaryCards } from './components/ImpactSummaryCards'
@@ -24,16 +25,38 @@ const DEFAULT_FILTERS: ExplorerFilterState = {
 const ImpactExplorer: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams()
   const toast = useRippleToast()
+  const { decisions } = useRippleStore()
+
+  // Sync scenario statuses with live Decisions state (so reversing a decision removes it from active impacts)
+  const liveScenarios = useMemo(
+    () =>
+      impactScenarios.map((scenario) => {
+        const liveDec = decisions.find((d) => d.id === scenario.decisionId)
+        if (!liveDec) return scenario
+        if (liveDec.status === 'reversed') {
+          return {
+            ...scenario,
+            status: 'reversed' as const,
+            metrics: { totalStakeholders: 0, directImpacts: 0, indirectImpacts: 0, affectedTeams: 0, criticalImpacts: 0 },
+          }
+        }
+        return {
+          ...scenario,
+          status: liveDec.status === 'approved' ? ('approved' as const) : scenario.status,
+        }
+      }),
+    [decisions]
+  )
 
   const approvedDefault = useMemo(
-    () => impactScenarios.find((s) => s.status === 'approved') ?? impactScenarios[0],
-    []
+    () => liveScenarios.find((s) => s.status === 'approved') ?? liveScenarios[0],
+    [liveScenarios]
   )
 
   const requestedId = searchParams.get('decision')
   const matchedScenario = useMemo(
-    () => (requestedId ? impactScenarios.find((s) => s.decisionId === requestedId) : undefined),
-    [requestedId]
+    () => (requestedId ? liveScenarios.find((s) => s.decisionId === requestedId) : undefined),
+    [requestedId, liveScenarios]
   )
 
   const unapprovedRequested = Boolean(requestedId && !matchedScenario)
@@ -154,7 +177,7 @@ const ImpactExplorer: React.FC = () => {
   }
 
   return (
-    <div className="max-w-[1440px] mx-auto px-6 py-6">
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6">
       {unapprovedRequested && (
         <div className="mb-4 rounded-xl bg-brand-50 border border-brand-200 px-4 py-3 flex items-start gap-2.5 text-xs text-brand-800">
           <Info size={15} className="text-brand-600 shrink-0 mt-0.5" />
@@ -165,7 +188,7 @@ const ImpactExplorer: React.FC = () => {
       )}
 
       <ExplorerHeader
-        scenarios={impactScenarios}
+        scenarios={liveScenarios}
         selectedScenario={selectedScenario}
         onSelectDecision={handleSelectDecision}
         onOpenOverview={() => setOverviewModalOpen(true)}
