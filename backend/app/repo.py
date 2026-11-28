@@ -315,6 +315,11 @@ def load_impact(conn: sqlite3.Connection, decision_id: str) -> list[ImpactItem]:
 # Notifications & Action Logs
 # ============================================================================
 
+def notification_exists(conn: sqlite3.Connection, idempotency_key: str) -> bool:
+    cur = conn.execute("SELECT 1 FROM notifications WHERE idempotency_key = ? LIMIT 1", (idempotency_key,))
+    return cur.fetchone() is not None
+
+
 def insert_notification(
     conn: sqlite3.Connection,
     notification_id: str,

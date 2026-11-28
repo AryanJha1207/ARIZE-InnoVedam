@@ -19,6 +19,25 @@ The system analyzes the downstream impact of approved business decisions on work
 
 ### 📁 `backend/app/` (Application Source)
 
+#### Lifecycle & Pipeline (`services/lifecycle.py`, `services/pipeline.py`, `services/messaging.py`) *(P5)*
+- **[`backend/app/services/lifecycle.py`](file:///backend/app/services/lifecycle.py)**
+  - *Handles:* Approval gate, processing of approved decisions, and read-only previews.
+  - *Functions:*
+    - `approve_decision(conn, decision_id, viewer)`: Authorizes only decider or decider's manager (raises 403 otherwise). Idempotent on double approve. Runs `pipeline.run_impact_pipeline` in transaction; routes `Reverse` decisions to `reversal.apply_reversal`.
+    - `process_decision(conn, decision_id, viewer)`: For Approved unprocessed workbook decisions. Rejects Drafts with 409 conflict; idempotent if already processed.
+    - `preview_decision(conn, decision_id, viewer)`: Read-only preview (zero DB writes, zero audit logs); computes impact and recipients; notes `"Preview only: nothing was sent."`; passes through `visibility.restrict_detail`.
+- **[`backend/app/services/pipeline.py`](file:///backend/app/services/pipeline.py)**
+  - *Handles:* Deterministic execution of R1–R4 within an open transaction.
+  - *Functions:*
+    - `discover_impact(org, root_work_id)`: BFS graph traversal starting from root (depth 0). Returns `(impact_items, excluded_items)`.
+    - `select_recipients(org, impact_items)`: Distinct owners of Open items.
+    - `build_content(org, decision, recipient_id, work_ids, redacted)`: Builds recipient-tailored payload with safe context if redacted.
+    - `run_impact_pipeline(conn, decision, actor)`: Coordinates impact discovery, impact persistence, recipient notifications (with SHA-256 idempotency key check), and audit event generation (`impact_computed`, `notification_created`).
+- **[`backend/app/services/messaging.py`](file:///backend/app/services/messaging.py)**
+  - *Handles:* Notification message rendering with confidentiality guard. If `LLM_ENABLED=1` and polished text leaks secret tokens, automatically falls back to deterministic safe text.
+- **[`backend/app/services/reversal.py`](file:///backend/app/services/reversal.py)**
+  - *Handles:* Reversal stub (`apply_reversal` raises 501 until Prompt 6).
+
 #### Restricted-View Layer (`backend/app/services/visibility.py`) *(P4)*
 - **[`backend/app/services/visibility.py`](file:///backend/app/services/visibility.py)**
   - *Handles:* **The ONLY module deciding redaction across the system.**
@@ -48,7 +67,7 @@ The system analyzes the downstream impact of approved business decisions on work
   - *Schema (10 tables + counters):* `employees`, `work_items`, `dependencies`, `decisions`, `decision_impacts`, `decision_excluded`, `notifications`, `action_logs`, `audit_logs`, `review_queue`, `counters`. Triggers prevent UPDATE/DELETE on `audit_logs`.
 - **[`backend/app/repo.py`](file:///backend/app/repo.py)**
   - *Handles:* Thin SQL helpers returning dicts/Pydantic models. No business logic, no ORM.
-  - *Key functions:* `load_org_rows`, `get_employee`, `list_employees`, `list_work_items`, `list_dependencies`, `insert_decision`, `get_decision`, `list_decisions`, `update_decision`, `next_id`, `append_audit`, `list_audit`, `save_impact`, `load_impact`, `insert_notification` (with idempotency check), `get_notification`, `list_notifications`, `update_notification`, `insert_action_log`, `insert_review`, `list_reviews`, `now_iso()`.
+  - *Key functions:* `load_org_rows`, `get_employee`, `list_employees`, `list_work_items`, `list_dependencies`, `insert_decision`, `get_decision`, `list_decisions`, `update_decision`, `next_id`, `append_audit`, `list_audit`, `save_impact`, `load_impact`, `insert_notification` (with idempotency check), `notification_exists`, `get_notification`, `list_notifications`, `update_notification`, `insert_action_log`, `insert_review`, `list_reviews`, `now_iso()`.
 
 #### Core & Ingest (`backend/app/core/`)
 - **[`backend/app/core/ingest.py`](file:///backend/app/core/ingest.py)**
@@ -71,14 +90,17 @@ The system analyzes the downstream impact of approved business decisions on work
 
 #### API Routers (`backend/app/api/`)
 Auto-discovered by `app/main.py`. Any file exposing `router` is mounted with `X-User` auth; `public_router` is mounted without auth.
-- **[`backend/app/api/decisions.py`](file:///backend/app/api/decisions.py)** *(P4)*:
+- **[`backend/app/api/decisions.py`](file:///backend/app/api/decisions.py)** *(P4 & P5)*:
   - `POST /api/decisions` (201, accepts `CreateDecisionRequest`, creates Draft)
   - `GET /api/decisions` (lists decisions with status/program filtering, visibility redacted)
+  - `GET /api/decisions/{id}/preview` (read-only preview of impact and recipients)
+  - `POST /api/decisions/{id}/approve` (approves draft and triggers pipeline)
+  - `POST /api/decisions/{id}/process` (processes approved workbook decision)
   - `GET /api/decisions/{id}` (returns visibility redacted `DecisionDetail`)
 - **[`backend/app/api/admin.py`](file:///backend/app/api/admin.py)**: `POST /api/import` accepts optional file upload to reseed DB.
 - **[`backend/app/api/org.py`](file:///backend/app/api/org.py)**: `GET /api/health` (public), `GET /api/employees` (public, reads DB via `repo.list_employees` with workbook fallback).
-- **[`backend/app/api/notifications.py`](file:///backend/app/api/notifications.py)**: Placeholder router for recipient notification feed & transitions (Prompt 5).
-- **[`backend/app/api/audit.py`](file:///backend/app/api/audit.py)**: Placeholder router for audit logs (Prompt 5).
+- **[`backend/app/api/notifications.py`](file:///backend/app/api/notifications.py)**: Placeholder router for recipient notification feed & transitions (Prompt 6).
+- **[`backend/app/api/audit.py`](file:///backend/app/api/audit.py)**: Placeholder router for audit logs (Prompt 6).
 - *Note on `api/ai.py`:* Owned by B3 (LLM interpreter). Do NOT touch or overwrite.
 
 #### Main Application (`backend/app/main.py`)
@@ -93,8 +115,9 @@ Auto-discovered by `app/main.py`. Any file exposing `router` is mounted with `X-
 ---
 
 ### 📁 `backend/tests/` (Test Suite)
-- **[`backend/tests/test_api_visibility.py`](file:///backend/tests/test_api_visibility.py)** *(P4)*: Unit tests for pure redaction functions, internal vs confidential viewers, and notification scoping.
-- **[`backend/tests/test_api_decisions.py`](file:///backend/tests/test_api_decisions.py)** *(P4)*: Integration tests for decision listing, filtering, 401/404, draft creation (status 201), clarification flow (422), reversal target visibility, leak prevention (`test_no_leak_internal_viewer`), and `get_decision_detail` signature verification.
+- **[`backend/tests/test_api_lifecycle.py`](file:///backend/tests/test_api_lifecycle.py)** *(P5)*: 11 tests verifying end-to-end draft approval, authorization (403 for non-decider/non-manager), double-approval idempotency, concurrency safety, closed item pass-through, preview isolation, message polish token guards, and parity with reference engine.
+- **[`backend/tests/test_api_visibility.py`](file:///backend/tests/test_api_visibility.py)**: Unit tests for pure redaction functions, internal vs confidential viewers, and notification scoping.
+- **[`backend/tests/test_api_decisions.py`](file:///backend/tests/test_api_decisions.py)**: Integration tests for decision listing, filtering, 401/404, draft creation, clarification flow, reversal target visibility, leak prevention, and `get_decision_detail` signature verification.
 - **[`backend/tests/conftest.py`](file:///backend/tests/conftest.py)**: Session template and function-scoped isolated DBs for testing.
 - **[`backend/tests/test_api_db.py`](file:///backend/tests/test_api_db.py)**: 9 tests for SQLite schema, append-only audit trigger, notification idempotency, atomic workbook import, corrupt workbook 422 rejection, and DB-backed auth.
 - **[`backend/tests/test_api_contract.py`](file:///backend/tests/test_api_contract.py)**: 26 contract & fixture validation tests.
@@ -107,7 +130,7 @@ Auto-discovered by `app/main.py`. Any file exposing `router` is mounted with `X-
 ## 3. Standard Developer & AI Workflow Commands
 
 ```bash
-# 1. Run all 65 tests
+# 1. Run all 76 tests
 make test
 # (or: cd backend && python -m pytest -q)
 
@@ -121,8 +144,8 @@ cd backend && uvicorn app.main:app --port 8000
 # 4. Import / reseed workbook via API
 curl -X POST -H "X-User: E001" http://localhost:8000/api/import
 
-# 5. List decisions as internal viewer E012 (shows redacted confidential decisions)
-curl -H "X-User: E012" http://localhost:8000/api/decisions
+# 5. Approve decision as decider
+curl -X POST -H "X-User: E030" http://localhost:8000/api/decisions/D001/approve
 ```
 
 ## 4. Role Boundaries & Editing Rules

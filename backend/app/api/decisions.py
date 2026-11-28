@@ -1,13 +1,13 @@
-"""Decisions router: creation, listing, detail."""
+"""Decisions router: creation, listing, detail, lifecycle (approve, process, preview)."""
 from __future__ import annotations
 
 import sqlite3
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Query
 
 from app.db import get_db
 from app.schemas import CreateDecisionRequest, DecisionDetail, DecisionSummary, Employee
-from app.services import decisions
+from app.services import decisions, lifecycle
 from app.services.auth import require_user
 
 router = APIRouter(prefix="/api/decisions")
@@ -30,6 +30,34 @@ def list_decisions(
     viewer: Employee = Depends(require_user),
 ):
     return decisions.list_decisions(db, viewer, status=status, program_id=program_id)
+
+
+# Parameterized routes placed after static ones
+@router.get("/{decision_id}/preview", response_model=DecisionDetail)
+def preview_decision(
+    decision_id: str,
+    db: sqlite3.Connection = Depends(get_db),
+    viewer: Employee = Depends(require_user),
+):
+    return lifecycle.preview_decision(db, decision_id, viewer)
+
+
+@router.post("/{decision_id}/approve", response_model=DecisionDetail)
+def approve_decision(
+    decision_id: str,
+    db: sqlite3.Connection = Depends(get_db),
+    viewer: Employee = Depends(require_user),
+):
+    return lifecycle.approve_decision(db, decision_id, viewer)
+
+
+@router.post("/{decision_id}/process", response_model=DecisionDetail)
+def process_decision(
+    decision_id: str,
+    db: sqlite3.Connection = Depends(get_db),
+    viewer: Employee = Depends(require_user),
+):
+    return lifecycle.process_decision(db, decision_id, viewer)
 
 
 @router.get("/{decision_id}", response_model=DecisionDetail)
