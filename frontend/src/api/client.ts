@@ -21,6 +21,18 @@ import type {
 } from '@/types'
 
 import * as mocks from './mocks'
+import {
+  toDashboard,
+  toDecisionSummary,
+  toDecisionDetail,
+  toOrgSummary,
+  toNotification,
+  toAuditEvent,
+  toGraph,
+  toInterpretResult,
+  toExplain,
+  toBenchmark,
+} from './adapters'
 
 export class ApiError extends Error {
   status: number
@@ -37,8 +49,8 @@ export class ApiError extends Error {
 }
 
 // Module-level current user ID state
-let currentUserId: string = 'E030'
-let currentClearance: Clearance = 'Confidential'
+let currentUserId = ''
+let currentClearance: Clearance = 'Internal'
 
 export function setClientUser(id: string, clearance: Clearance = 'Internal') {
   currentUserId = id
@@ -106,7 +118,11 @@ function checkMockFailure(): void {
   }
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+interface RequestOptions extends RequestInit {
+  asUser?: string // Override X-User header (for Access Preview in Dev 3)
+}
+
+async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const url = `${BASE_URL}${path}`
   const headers = new Headers(options.headers || {})
 
@@ -115,13 +131,15 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   }
 
   // Always send X-User except for /api/health and /api/employees
+  const userHeader = options.asUser ?? currentUserId
   if (path !== '/api/health' && path !== '/api/employees') {
-    headers.set('X-User', currentUserId)
+    headers.set('X-User', userHeader)
   }
 
   let res: Response
   try {
-    res = await fetch(url, { ...options, headers })
+    const { asUser, ...fetchOptions } = options
+    res = await fetch(url, { ...fetchOptions, headers })
   } catch (err: unknown) {
     throw new ApiError(
       0,
@@ -163,13 +181,16 @@ export const endpoints = {
   decisionApprove: (id: string) => `/api/decisions/${id}/approve`,
   decisionProcess: (id: string) => `/api/decisions/${id}/process`,
   decisionReverse: (id: string) => `/api/decisions/${id}/reverse`,
+  decisionRevise: (id: string) => `/api/decisions/${id}/revise`,
   decisionExplain: (id: string) => `/api/decisions/${id}/explain`,
+  decisionAcknowledgements: (id: string) => `/api/decisions/${id}/acknowledgements`,
   programGraph: (id: string) => `/api/programs/${id}/graph`,
   notifications: '/api/notifications',
   notificationTransition: (id: string) => `/api/notifications/${id}/transition`,
   notificationResolve: (id: string) => `/api/notifications/${id}/resolve`,
   audit: '/api/audit',
   benchmark: '/api/benchmark/run',
+  jury: '/api/jury/run',
 } as const
 
 export const api = {
@@ -198,9 +219,10 @@ export const api = {
     if (isMockMode()) {
       await simulateDelay()
       checkMockFailure()
-      return mocks.getMockOrgSummary()
+      return toOrgSummary(mocks.getMockOrgSummary())
     }
-    return request<OrgSummary>('/api/org/summary')
+    const live = await request<unknown>('/api/org/summary')
+    return toOrgSummary(live)
   },
 
   // P0 - Dashboard
@@ -208,9 +230,10 @@ export const api = {
     if (isMockMode()) {
       await simulateDelay()
       checkMockFailure()
-      return mocks.getMockDashboard()
+      return toDashboard(mocks.getMockDashboard())
     }
-    return request<DashboardCounts>('/api/dashboard')
+    const live = await request<unknown>('/api/dashboard')
+    return toDashboard(live)
   },
 
   // P0 - Ingest / Import
@@ -258,12 +281,13 @@ export const api = {
     if (isMockMode()) {
       await simulateDelay()
       checkMockFailure()
-      return mocks.getMockInterpret(req.text)
+      return toInterpretResult(mocks.getMockInterpret(req.text))
     }
-    return request<InterpretResult>('/api/decisions/interpret', {
+    const live = await request<unknown>('/api/decisions/interpret', {
       method: 'POST',
       body: JSON.stringify(req),
     })
+    return toInterpretResult(live)
   },
 
   // P0 - Create Decision
@@ -271,12 +295,13 @@ export const api = {
     if (isMockMode()) {
       await simulateDelay()
       checkMockFailure()
-      return mocks.getMockCreateDecision(req)
+      return toDecisionDetail(mocks.getMockCreateDecision(req), currentClearance)
     }
-    return request<DecisionDetail>('/api/decisions', {
+    const live = await request<unknown>('/api/decisions', {
       method: 'POST',
       body: JSON.stringify(req),
     })
+    return toDecisionDetail(live, currentClearance)
   },
 
   // P0 - List Decisions
@@ -284,7 +309,7 @@ export const api = {
     if (isMockMode()) {
       await simulateDelay()
       checkMockFailure()
-      let list = mocks.getMockDecisions(currentClearance)
+      let list = mocks.getMockDecisions(currentClearance).map((decision) => toDecisionSummary(decision, currentClearance))
       if (q?.status) list = list.filter((d) => d.status === q.status)
       if (q?.program_id) list = list.filter((d) => d.program_id === q.program_id)
       return list
@@ -293,17 +318,25 @@ export const api = {
     if (q?.status) params.set('status', q.status)
     if (q?.program_id) params.set('program_id', q.program_id)
     const queryString = params.toString() ? `?${params.toString()}` : ''
-    return request<DecisionSummary[]>(`/api/decisions${queryString}`)
+    const live = await request<unknown[]>(`/api/decisions${queryString}`)
+    return live.map((d) => toDecisionSummary(d, currentClearance))
   },
 
   // P0 - Get Decision
-  async getDecision(id: string): Promise<DecisionDetail> {
+  async getDecision(id: string, options?: { asUser?: string }): Promise<DecisionDetail> {
     if (isMockMode()) {
       await simulateDelay()
       checkMockFailure()
-      return mocks.getMockDecision(id, currentClearance)
+      const viewerClearance = options?.asUser
+        ? mocks.getMockEmployees().find((employee) => employee.employee_id === options.asUser)?.clearance ?? currentClearance
+        : currentClearance
+      return toDecisionDetail(mocks.getMockDecision(id, viewerClearance), viewerClearance)
     }
-    return request<DecisionDetail>(`/api/decisions/${id}`)
+    const live = await request<unknown>(`/api/decisions/${id}`, { asUser: options?.asUser })
+    const viewerClearance = options?.asUser
+      ? (await request<Employee[]>('/api/employees')).find((employee) => employee.employee_id === options.asUser)?.clearance ?? currentClearance
+      : currentClearance
+    return toDecisionDetail(live, viewerClearance)
   },
 
   // P1 - Preview Decision
@@ -311,9 +344,10 @@ export const api = {
     if (isMockMode()) {
       await simulateDelay()
       checkMockFailure()
-      return mocks.getMockPreviewDecision()
+      return toDecisionDetail(mocks.getMockPreviewDecision(), currentClearance)
     }
-    return request<DecisionDetail>(`/api/decisions/${id}/preview`)
+    const live = await request<unknown>(`/api/decisions/${id}/preview`)
+    return toDecisionDetail(live, currentClearance)
   },
 
   // P0 - Approve Decision
@@ -321,9 +355,10 @@ export const api = {
     if (isMockMode()) {
       await simulateDelay()
       checkMockFailure()
-      return mocks.getMockDecision(id, currentClearance)
+      return toDecisionDetail(mocks.getMockDecision(id, currentClearance), currentClearance)
     }
-    return request<DecisionDetail>(`/api/decisions/${id}/approve`, { method: 'POST' })
+    const live = await request<unknown>(`/api/decisions/${id}/approve`, { method: 'POST' })
+    return toDecisionDetail(live, currentClearance)
   },
 
   // P0 - Process Decision
@@ -331,9 +366,10 @@ export const api = {
     if (isMockMode()) {
       await simulateDelay()
       checkMockFailure()
-      return mocks.getMockDecision(id, currentClearance)
+      return toDecisionDetail(mocks.getMockDecision(id, currentClearance), currentClearance)
     }
-    return request<DecisionDetail>(`/api/decisions/${id}/process`, { method: 'POST' })
+    const live = await request<unknown>(`/api/decisions/${id}/process`, { method: 'POST' })
+    return toDecisionDetail(live, currentClearance)
   },
 
   // P0 - Reverse Decision
@@ -341,12 +377,35 @@ export const api = {
     if (isMockMode()) {
       await simulateDelay()
       checkMockFailure()
-      return mocks.getMockDecision('B010', currentClearance)
+      return toDecisionDetail(mocks.getMockDecision('B010', currentClearance), currentClearance)
     }
-    return request<DecisionDetail>(`/api/decisions/${id}/reverse`, {
+    const live = await request<unknown>(`/api/decisions/${id}/reverse`, {
       method: 'POST',
       body: JSON.stringify({ text }),
     })
+    return toDecisionDetail(live, currentClearance)
+  },
+
+  // P1 - Revise Decision (always 501)
+  async reviseDecision(id: string, _body?: unknown): Promise<DecisionDetail> {
+    if (isMockMode()) {
+      await simulateDelay()
+      checkMockFailure()
+      throw new ApiError(501, 'not_available_in_mock', 'Revision not implemented in mock mode')
+    }
+    // Backend always returns 501
+    try {
+      const live = await request<unknown>(`/api/decisions/${id}/revise`, {
+        method: 'POST',
+        body: JSON.stringify(_body),
+      })
+      return toDecisionDetail(live, currentClearance)
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 501) {
+        throw err
+      }
+      throw new ApiError(501, 'not_implemented', 'Revision endpoint not implemented')
+    }
   },
 
   // P1 - Explain Decision
@@ -354,9 +413,10 @@ export const api = {
     if (isMockMode()) {
       await simulateDelay()
       checkMockFailure()
-      return mocks.getMockExplain()
+      return toExplain(mocks.getMockExplain())
     }
-    return request<ExplainResponse>(`/api/decisions/${id}/explain`, { method: 'POST' })
+    const live = await request<unknown>(`/api/decisions/${id}/explain`, { method: 'POST' })
+    return toExplain(live)
   },
 
   // P1 - Program Graph
@@ -364,9 +424,10 @@ export const api = {
     if (isMockMode()) {
       await simulateDelay()
       checkMockFailure()
-      return mocks.getMockGraph()
+      return toGraph(mocks.getMockGraph())
     }
-    return request<ProgramGraph>(`/api/programs/${programId}/graph`)
+    const live = await request<unknown>(`/api/programs/${programId}/graph`)
+    return toGraph(live)
   },
 
   // P0 - List Notifications
@@ -374,7 +435,7 @@ export const api = {
     if (isMockMode()) {
       await simulateDelay()
       checkMockFailure()
-      let notifs = mocks.getMockNotifications(q?.mine ?? true)
+      let notifs = mocks.getMockNotifications(q?.mine ?? true).map((notification) => toNotification(notification))
       if (q?.decision_id) notifs = notifs.filter((n) => n.decision_id === q.decision_id)
       if (q?.status) notifs = notifs.filter((n) => n.status === q.status)
       return notifs
@@ -384,7 +445,8 @@ export const api = {
     if (q?.decision_id) params.set('decision_id', q.decision_id)
     if (q?.status) params.set('status', q.status)
     const queryString = params.toString() ? `?${params.toString()}` : ''
-    return request<Notification[]>(`/api/notifications${queryString}`)
+    const live = await request<unknown[]>(`/api/notifications${queryString}`)
+    return live.map((n) => toNotification(n))
   },
 
   // P0 - Transition Notification
@@ -392,14 +454,15 @@ export const api = {
     if (isMockMode()) {
       await simulateDelay()
       checkMockFailure()
-      const n = mocks.getMockTransition()
+      const n = toNotification(mocks.getMockTransition())
       n.status = req.to
       return n
     }
-    return request<Notification>(`/api/notifications/${id}/transition`, {
+    const live = await request<unknown>(`/api/notifications/${id}/transition`, {
       method: 'POST',
       body: JSON.stringify(req),
     })
+    return toNotification(live)
   },
 
   // P1 - Resolve Notification Review
@@ -407,43 +470,62 @@ export const api = {
     if (isMockMode()) {
       await simulateDelay()
       checkMockFailure()
-      const n = mocks.getMockTransition()
+      const n = toNotification(mocks.getMockTransition())
       n.status = req.resolution === 'withdraw' ? 'Withdrawn' : 'Completed'
       return n
     }
-    return request<Notification>(`/api/notifications/${id}/resolve`, {
+    const live = await request<unknown>(`/api/notifications/${id}/resolve`, {
       method: 'POST',
       body: JSON.stringify(req),
     })
+    return toNotification(live)
   },
 
-  // P0 - Audit
-  async getAudit(q?: { decision_id?: string; chain?: boolean; limit?: number }): Promise<AuditEvent[]> {
+  // P0 - Audit (fixed: no chain param)
+  async getAudit(q?: { decision_id?: string; limit?: number }): Promise<AuditEvent[]> {
     if (isMockMode()) {
       await simulateDelay()
       checkMockFailure()
-      let list = mocks.getMockAudit(currentClearance)
+      let list = mocks.getMockAudit(currentClearance).map((event) => toAuditEvent(event))
       if (q?.decision_id) {
-        if (q?.chain) {
-          // If chain is true and decision_id is B008, include B008 and B010 (reversal)
-          if (q.decision_id === 'B008' || q.decision_id === 'B010') {
-            list = list.filter((a) => a.decision_id === 'B008' || a.decision_id === 'B010')
-          } else {
-            list = list.filter((a) => a.decision_id === q.decision_id)
-          }
-        } else {
-          list = list.filter((a) => a.decision_id === q.decision_id)
-        }
+        list = list.filter((a) => a.decision_id === q.decision_id)
       }
       if (q?.limit) list = list.slice(0, q.limit)
       return list
     }
     const params = new URLSearchParams()
     if (q?.decision_id) params.set('decision_id', q.decision_id)
-    if (q?.chain) params.set('chain', 'true')
     if (q?.limit) params.set('limit', String(q.limit))
     const queryString = params.toString() ? `?${params.toString()}` : ''
-    return request<AuditEvent[]>(`/api/audit${queryString}`)
+    const live = await request<unknown[]>(`/api/audit${queryString}`)
+    return live.map((a) => toAuditEvent(a))
+  },
+
+  // P0 - Get Acknowledgements
+  async getAcknowledgements(id: string, _asOf?: string): Promise<unknown[]> {
+    if (isMockMode()) {
+      await simulateDelay()
+      checkMockFailure()
+      throw new ApiError(501, 'not_available_in_mock', 'Acknowledgements not implemented in mock mode')
+    }
+    // Backend returns list of pending acknowledgements
+    const params = new URLSearchParams()
+    if (_asOf) params.set('as_of', _asOf)
+    const query = params.toString() ? `?${params.toString()}` : ''
+    return request<unknown[]>(`/api/decisions/${id}/acknowledgements${query}`)
+  },
+
+  // P1 - Run Jury
+  async runJury(req: unknown): Promise<unknown> {
+    if (isMockMode()) {
+      await simulateDelay()
+      checkMockFailure()
+      throw new ApiError(501, 'not_available_in_mock', 'Jury not implemented in mock mode')
+    }
+    return request<unknown>('/api/jury/run', {
+      method: 'POST',
+      body: JSON.stringify(req),
+    })
   },
 
   // P1 - Benchmark
@@ -451,11 +533,12 @@ export const api = {
     if (isMockMode()) {
       await simulateDelay(500, 1000)
       checkMockFailure()
-      return mocks.getMockBenchmark()
+      return toBenchmark(mocks.getMockBenchmark())
     }
-    return request<BenchmarkResult>('/api/benchmark/run', {
+    const live = await request<unknown>('/api/benchmark/run', {
       method: 'POST',
       body: JSON.stringify({ split: split || 'dev' }),
     })
+    return toBenchmark(live)
   },
 }

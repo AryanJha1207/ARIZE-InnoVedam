@@ -1,193 +1,109 @@
-import React, { useState, useCallback, useMemo } from 'react'
-import { DashboardHeader }   from './components/DashboardHeader'
-import { MetricCards }       from './components/MetricCards'
-import { ActivityChart, StatusDonut, ImpactByTeamChart } from './components/DecisionAnalytics'
-import { OrgImpactTable }    from './components/OrgImpactTable'
-import { RecentDecisions }   from './components/RecentDecisions'
-import { PendingActions }    from './components/PendingActions'
-import { ActivityFeed }      from './components/ActivityFeed'
-import { QuickActions }      from './components/QuickActions'
-import {
-  demoMetrics,
-  demoActivityData,
-  demoTeamImpact,
-  demoOrgImpact,
-  demoPendingActions,
-  type DateRangeKey,
-  type DashboardMetrics,
-  type RecentDecision,
-  type ActivityItem,
-} from './data'
-import { useRippleToast } from '@/context/toast'
-import { useRippleStore } from '@/context/rippleStore'
+import React, { useMemo, useState } from 'react'
+import useSWR from 'swr'
+import { Link } from 'react-router'
+import { Activity, Download, RefreshCw } from 'lucide-react'
+import { api } from '@/api/client'
+import { useSession } from '@/state/user'
+import { Button, Card, Redacted, StatusBadge } from '@/components/ui'
+import { ErrorBanner, SkeletonBlock } from '@/components/common'
 
-const SectionLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="text-xs font-semibold text-ws-400 uppercase tracking-widest mb-3">
-    {children}
-  </div>
-)
+const dateWindows = { '7d': 7, '30d': 30, '90d': 90, all: Infinity } as const
+type DateWindow = keyof typeof dateWindows
+
+function csvCell(value: string | number) { return `"${String(value).replace(/"/g, '""')}"` }
 
 const Overview: React.FC = () => {
-  const toast = useRippleToast()
-  const { decisions, notifications, tasks, auditEvents } = useRippleStore()
-  const [dateRange, setDateRange] = useState<DateRangeKey>('30d')
-  const [refreshing, setRefreshing] = useState(false)
+  const { user } = useSession()
+  const [dateWindow, setDateWindow] = useState<DateWindow>('30d')
+  const { data: dashboard, error: dashboardError, mutate: refreshDashboard } = useSWR(user ? ['dashboard', user.employee_id] : null, () => api.getDashboard())
+  const { data: notifications = [], error: notificationsError, mutate: refreshNotifications } = useSWR(user ? ['notifications', user.employee_id] : null, () => api.listNotifications({ mine: true }), { refreshInterval: 15000 })
+  const { data: decisions = [], error: decisionsError, mutate: refreshDecisions } = useSWR(user ? ['decisions', user.employee_id] : null, () => api.listDecisions())
+  const { data: audit = [], error: auditError, mutate: refreshAudit } = useSWR(user ? ['audit', user.employee_id] : null, () => api.getAudit({ limit: 10 }))
+  const employeesSWR = useSWR(user ? 'employees' : null, () => api.getEmployees())
+  const latest = [...decisions].filter((decision) => decision.status !== 'Draft').sort((left, right) => right.timestamp.localeCompare(left.timestamp))[0]
+  const impactSWR = useSWR(latest ? ['decision-impact', latest.decision_id] : null, () => api.getDecision(latest!.decision_id))
+  const errors = [dashboardError, notificationsError, decisionsError, auditError, employeesSWR.error, impactSWR.error].filter(Boolean)
+  const refresh = () => Promise.all([refreshDashboard(), refreshNotifications(), refreshDecisions(), refreshAudit(), employeesSWR.mutate(), impactSWR.mutate()])
 
-  // Live metrics synchronized with unified RIPPLE store
-  const liveMetrics: DashboardMetrics = useMemo(() => {
-    const activeDecisionsCount = decisions.filter((d) => d.status === 'approved').length
-    const reversedCount = decisions.filter((d) => d.status === 'reversed').length
-    const pendingAckCount = notifications.filter((n) => n.acknowledgementStatus === 'pending').length
-    const criticalTasksCount = tasks.filter(
-      (t) => t.status !== 'completed' && (t.priority === 'critical' || t.status === 'blocked')
-    ).length
-    const totalStakeholders = decisions
-      .filter((d) => d.status === 'approved')
-      .reduce((sum, d) => sum + d.stakeholderCount, 0)
-    const completedTasks = tasks.filter((t) => t.status === 'completed').length
-    const healthScore = tasks.length > 0 ? Math.min(99, Math.max(60, Math.round(70 + (completedTasks / tasks.length) * 25))) : 84
+  const recentDecisions = useMemo(() => {
+    const days = dateWindows[dateWindow]
+    const cutoff = Number.isFinite(days) ? Date.now() - days * 86400000 : -Infinity
+    return decisions.filter((decision) => new Date(decision.timestamp).getTime() >= cutoff)
+      .sort((left, right) => right.timestamp.localeCompare(left.timestamp))
+  }, [decisions, dateWindow])
 
-    return {
-      activeDecisions: { ...demoMetrics.activeDecisions, value: activeDecisionsCount },
-      stakeholdersAffected: { ...demoMetrics.stakeholdersAffected, value: totalStakeholders },
-      pendingAcknowledgements: { ...demoMetrics.pendingAcknowledgements, value: pendingAckCount },
-      criticalUnresolved: { ...demoMetrics.criticalUnresolved, value: criticalTasksCount },
-      reversedDecisions: { ...demoMetrics.reversedDecisions, value: reversedCount },
-      decisionHealth: { ...demoMetrics.decisionHealth, value: `${healthScore}%`, score: healthScore },
+  const impactByTeam = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const impact of impactSWR.data?.impact ?? []) {
+      const team = employeesSWR.data?.find((employee) => employee.employee_id === impact.owner_id)?.team ?? 'Unknown team'
+      counts.set(team, (counts.get(team) ?? 0) + 1)
     }
-  }, [decisions, notifications, tasks])
-
-  const liveStatusDistribution = useMemo(() => {
-    const counts = {
-      approved: decisions.filter((d) => d.status === 'approved').length,
-      pending: decisions.filter((d) => d.status === 'pending_approval').length,
-      draft: decisions.filter((d) => d.status === 'draft').length,
-      reversed: decisions.filter((d) => d.status === 'reversed').length,
-      rejected: decisions.filter((d) => d.status === 'rejected').length,
+    return [...counts.entries()].sort((a, b) => b[1] - a[1])
+  }, [impactSWR.data, employeesSWR.data])
+  const activity = useMemo(() => {
+    const groups = new Map<string, number>()
+    for (const decision of recentDecisions) {
+      const day = decision.timestamp.slice(0, 10)
+      groups.set(day, (groups.get(day) ?? 0) + 1)
     }
-    return [
-      { name: 'Approved', value: counts.approved, color: '#0D5B52' },
-      { name: 'Pending Approval', value: counts.pending, color: '#B7791F' },
-      { name: 'Draft', value: counts.draft, color: '#78909C' },
-      { name: 'Reversed', value: counts.reversed, color: '#C34F55' },
-      { name: 'Rejected', value: counts.rejected, color: '#526477' },
-    ].filter((s) => s.value > 0)
-  }, [decisions])
+    return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(-14)
+  }, [recentDecisions])
+  const pending = notifications.filter((notification) => ['Pending', 'Blocked'].includes(notification.status))
+  const statusCounts = dashboard?.decisions_by_status ?? {}
+  const actionCounts = dashboard?.actions_by_status ?? {}
+  const maxDecision = Math.max(1, ...Object.values(statusCounts))
+  const maxAction = Math.max(1, ...Object.values(actionCounts))
 
-  const liveRecentDecisions: RecentDecision[] = useMemo(() => {
-    const statusMap: Record<string, RecentDecision['status']> = {
-      approved: 'active',
-      pending_approval: 'under_review',
-      draft: 'draft',
-      rejected: 'reversed',
-      reversed: 'reversed',
-    }
-    return decisions.slice(0, 10).map((d) => ({
-      id: d.id,
-      title: d.title,
-      owner: d.owner,
-      ownerRole: d.ownerRole,
-      date: d.createdDate,
-      status: statusMap[d.status] ?? 'active',
-      priority: d.priority,
-      affectedTeams: d.affectedTeams,
-      stakeholderCount: d.stakeholderCount,
-    }))
-  }, [decisions])
+  const exportCsv = () => {
+    const lines = [['decision_id', 'timestamp', 'program_id', 'status', 'visibility', 'decision_text'], ...recentDecisions.map((decision) => [decision.decision_id, decision.timestamp, decision.program_id, decision.status, decision.visibility, decision.text])]
+    const blob = new Blob([lines.map((row) => row.map(csvCell).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url; anchor.download = 'ripple-decisions.csv'; anchor.click(); URL.revokeObjectURL(url)
+  }
 
-  const liveActivityFeed: ActivityItem[] = useMemo(() => {
-    return auditEvents.slice(0, 8).map((ev) => ({
-      id: ev.id,
-      event: ev.eventType.includes('reversed')
-        ? 'reversed'
-        : ev.eventType.includes('approved')
-        ? 'approved'
-        : ev.eventType.includes('acknowledged')
-        ? 'acknowledged'
-        : ev.eventType.includes('created')
-        ? 'created'
-        : 'updated',
-      actor: ev.actor,
-      actorRole: ev.actorRole,
-      description: ev.action.toLowerCase(),
-      decisionId: ev.relatedEntity.type === 'decision' ? ev.relatedEntity.id : undefined,
-      decisionTitle: ev.relatedEntity.type === 'decision' ? ev.relatedEntity.name : ev.title,
-      timestamp: ev.timestamp,
-    }))
-  }, [auditEvents])
+  if (!dashboard && !errors.length) return <div className="mx-auto max-w-6xl space-y-4 p-6"><SkeletonBlock height={44} /><SkeletonBlock height={160} /><SkeletonBlock height={280} /></div>
 
-  const handleRefresh = useCallback(() => {
-    setRefreshing(true)
-    setTimeout(() => {
-      setRefreshing(false)
-      toast.success('Dashboard refreshed', 'All metrics updated with latest demonstration data.')
-    }, 1200)
-  }, [toast])
+  return <div className="mx-auto max-w-6xl space-y-6 p-6">
+    <header className="flex flex-wrap items-end justify-between gap-3">
+      <div><p className="text-xs font-semibold uppercase tracking-widest text-brand-600">Overview</p><h1 className="mt-1 text-2xl font-semibold text-ws-900">Live decision activity</h1></div>
+      <div className="flex flex-wrap gap-2"><select value={dateWindow} onChange={(event) => setDateWindow(event.target.value as DateWindow)} className="rounded-md border border-ws-200 bg-white px-3 text-sm"><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="90d">Last 90 days</option><option value="all">All time</option></select><Button variant="secondary" size="sm" leadingIcon={<RefreshCw size={14} />} onClick={() => void refresh()}>Refresh</Button><Button variant="secondary" size="sm" leadingIcon={<Download size={14} />} onClick={exportCsv}>Export CSV</Button></div>
+    </header>
+    {errors.map((error, index) => <ErrorBanner key={index} error={error} onRetry={() => void refresh()} />)}
 
-  return (
-    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6">
-      {/* ── Header ─────────────────────────────────────── */}
-      <DashboardHeader
-        dateRange={dateRange}
-        onDateRangeChange={setDateRange}
-        onRefresh={handleRefresh}
-        refreshing={refreshing}
-      />
+    <section className="flex flex-wrap gap-2">
+      <Link to="/decisions" className="rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white">Create Decision</Link>
+      <Link to="/impact-explorer" className="rounded-md border border-ws-200 bg-white px-3 py-2 text-sm text-ws-700">Explore Impacts</Link>
+      <Link to="/audit-history" className="rounded-md border border-ws-200 bg-white px-3 py-2 text-sm text-ws-700">Open Audit Log</Link>
+      <Link to="/employees" className="rounded-md border border-ws-200 bg-white px-3 py-2 text-sm text-ws-700">View Team Directory</Link>
+    </section>
 
-      {/* ── Quick Actions ───────────────────────────────── */}
-      <div className="mb-7">
-        <SectionLabel>Quick Actions</SectionLabel>
-        <QuickActions />
-      </div>
+    <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {[
+        ['Decisions', dashboard?.decisions_total ?? (dashboard?.decisions_by_status ? Object.values(dashboard.decisions_by_status).reduce((sum, count) => sum + count, 0) : 0)],
+        ['Drafts held', dashboard?.drafts_held ?? 0],
+        ['My pending actions', notifications.filter((item) => item.status === 'Pending').length],
+        ['Open reviews', dashboard?.review_open ?? 0],
+      ].map(([label, value]) => <Card key={label} padding="md"><p className="text-xs font-medium text-ws-500">{label}</p><p className="mt-2 text-2xl font-semibold text-ws-900">{value}</p></Card>)}
+    </section>
 
-      {/* ── KPI Metrics ────────────────────────────────── */}
-      <SectionLabel>Key Metrics</SectionLabel>
-      <MetricCards metrics={liveMetrics} />
+    <section className="grid gap-4 lg:grid-cols-2">
+      <Card padding="md"><h2 className="mb-4 font-semibold text-ws-900">Decisions by status</h2>{Object.entries(statusCounts).map(([status, count]) => <div key={status} className="mb-3"><div className="mb-1 flex justify-between text-xs text-ws-600"><span>{status}</span><span>{count}</span></div><div className="h-2 rounded bg-ws-100"><div className="h-2 rounded bg-brand-600" style={{ width: `${Math.max(2, (count / maxDecision) * 100)}%` }} /></div></div>)}</Card>
+      <Card padding="md"><h2 className="mb-4 font-semibold text-ws-900">My actions by status</h2>{Object.entries(actionCounts).map(([status, count]) => <div key={status} className="mb-3"><div className="mb-1 flex justify-between text-xs text-ws-600"><span>{status}</span><span>{count}</span></div><div className="h-2 rounded bg-ws-100"><div className="h-2 rounded bg-info-600" style={{ width: `${Math.max(2, (count / maxAction) * 100)}%` }} /></div></div>)}</Card>
+    </section>
 
-      {/* ── Charts ─────────────────────────────────────── */}
-      <div className="mb-7">
-        <SectionLabel>Decision Analytics</SectionLabel>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <ActivityChart data={demoActivityData} />
-          <StatusDonut   data={liveStatusDistribution} />
-        </div>
-        <div className="grid grid-cols-1 mt-4">
-          <ImpactByTeamChart data={demoTeamImpact} />
-        </div>
-      </div>
+    <section className="grid gap-4 lg:grid-cols-2">
+      <Card padding="md"><h2 className="mb-4 flex items-center gap-2 font-semibold text-ws-900"><Activity size={16} />Decisions over time</h2>{activity.length ? <div className="flex h-36 items-end gap-2 border-b border-ws-200">{activity.map(([day, count]) => <div key={day} className="flex h-full flex-1 flex-col justify-end text-center"><div className="mx-auto w-full max-w-8 rounded-t bg-brand-500" style={{ height: `${Math.max(4, (count / Math.max(...activity.map((item) => item[1]))) * 100)}%` }} title={`${day}: ${count}`} /><span className="mt-1 truncate text-[10px] text-ws-500">{day.slice(5)}</span></div>)}</div> : <p className="text-sm text-ws-500">No decisions in this date range.</p>}</Card>
+      <Card padding="md"><h2 className="mb-4 font-semibold text-ws-900">Impact by team</h2>{impactSWR.isLoading ? <SkeletonBlock height={120} /> : impactByTeam.length ? impactByTeam.map(([team, count]) => <div key={team} className="flex justify-between border-b border-ws-100 py-2 text-sm"><span>{team}</span><span className="font-semibold">{count}</span></div>) : <p className="text-sm text-ws-500">No impact data for the latest processed decision.</p>}</Card>
+    </section>
 
-      {/* ── Org Impact ─────────────────────────────────── */}
-      <div className="mb-7">
-        <SectionLabel>Organisational Impact</SectionLabel>
-        <OrgImpactTable data={demoOrgImpact} />
-      </div>
+    <section className="grid gap-4 lg:grid-cols-2">
+      <Card padding="md"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold text-ws-900">Recent decisions</h2><Link to="/decisions" className="text-xs text-brand-600">All decisions</Link></div><div className="divide-y divide-ws-100">{recentDecisions.slice(0, 8).map((decision) => <div key={decision.decision_id} className="flex items-start justify-between gap-3 py-3"><div className="min-w-0"><p className="truncate text-sm font-medium text-ws-800">{decision.text === 'Confidential decision' ? <Redacted /> : decision.text}</p><p className="mt-1 text-xs text-ws-500">{decision.decision_id} · {decision.program_id} · {decision.timestamp}</p></div><StatusBadge size="sm">{decision.status}</StatusBadge></div>)}</div></Card>
+      <Card padding="md"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold text-ws-900">Pending actions</h2><Link to="/my-tasks" className="text-xs text-brand-600">My tasks</Link></div>{pending.slice(0, 8).map((item) => <Link key={item.notification_id} to={`/my-tasks?task=${encodeURIComponent(item.notification_id)}`} className="flex justify-between gap-3 border-b border-ws-100 py-3 text-sm hover:bg-ws-50"><span className="min-w-0 truncate">{item.content.redacted ? <Redacted /> : item.content.message ?? `Decision ${item.decision_id}`}</span><StatusBadge size="sm" tone={item.status === 'Blocked' ? 'danger' : 'warning'}>{item.status}</StatusBadge></Link>)}{pending.length === 0 && <p className="text-sm text-ws-500">No pending or blocked actions.</p>}</Card>
+    </section>
 
-      {/* ── Recent Decisions ───────────────────────────── */}
-      <div className="mb-7">
-        <SectionLabel>Recent Decisions</SectionLabel>
-        <RecentDecisions data={liveRecentDecisions} />
-      </div>
-
-      {/* ── Bottom two-col ────────────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div>
-          <SectionLabel>Pending Actions</SectionLabel>
-          <PendingActions data={demoPendingActions} />
-        </div>
-        <div>
-          <SectionLabel>Recent Activity</SectionLabel>
-          <ActivityFeed data={liveActivityFeed} />
-        </div>
-      </div>
-
-      {/* Footer note */}
-      <div className="mt-8 pb-4 text-center">
-        <p className="text-xs text-ws-300">
-          RIPPLE · Executive Overview · All data shown is synthetic demonstration data for UI development.
-        </p>
-      </div>
-    </div>
-  )
+    <Card padding="md"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold text-ws-900">Activity feed</h2><Link to="/audit-history" className="text-xs text-brand-600">Open audit history</Link></div>{audit.slice(0, 10).map((event) => <div key={`${event.seq}:${event.event}`} className="flex justify-between gap-4 border-b border-ws-100 py-2 text-sm"><span className="text-ws-700">{event.event} · {event.decision_id ?? 'Organization'}</span><span className="shrink-0 text-xs text-ws-500">{event.ts}</span></div>)}</Card>
+  </div>
 }
 
 export default Overview

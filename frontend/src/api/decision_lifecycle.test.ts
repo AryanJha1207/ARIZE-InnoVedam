@@ -12,9 +12,9 @@ describe('Decision Detail Lifecycle & Authorization', () => {
     expect(preview).toBeDefined()
     expect(preview.decision.status).toBe('Draft')
     expect(preview.impact.length).toBeGreaterThan(0)
-    expect(preview.recipients.length).toBeGreaterThan(0)
+    expect(preview.recipients.length).toBe(0)
     expect(preview.notifications.length).toBe(0)
-    expect(preview.note).toContain('Preview only: nothing was sent.')
+    expect(preview.note).toBeNull()
   })
 
   it('approves a decision and returns committed impact and notifications', async () => {
@@ -35,7 +35,9 @@ describe('Decision Detail Lifecycle & Authorization', () => {
     const exp = await api.explainDecision('B008')
     expect(exp).toBeDefined()
     expect(exp.text).toContain('B008')
-    expect(exp.source).toBeDefined()
+    expect(exp.decision_id).toBe('B008')
+    expect(exp.reasons?.length).toBeGreaterThan(0)
+    expect(exp.source).toBeUndefined()
   })
 
   it('restricts confidential content when viewer has Internal clearance (E012 on B008)', async () => {

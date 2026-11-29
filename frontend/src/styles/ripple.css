@@ -278,3 +278,11 @@
     animation: none !important;
   }
 }
+.hatch::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(45deg, transparent, transparent 4px, rgb(0 0 0 / 10%) 4px, rgb(0 0 0 / 10%) 8px);
+  pointer-events: none;
+  border-radius: inherit;
+}

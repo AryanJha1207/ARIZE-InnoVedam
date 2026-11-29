@@ -1,0 +1,10 @@
+{
+  "status": 200,
+  "body": {
+    "decision_id": "B001",
+    "summary": "Decision B001 (Budget revision, Approved) on W002 in P001 affects 0 work item(s) (0 open notified, 0 closed traversed) across 0 recipient(s), with 0 excluded item(s).",
+    "affected_items_count": 0,
+    "recipients_count": 0,
+    "reasons": []
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "status": 200,
+  "body": {
+    "decision_id": "B001",
+    "timestamp": "2026-09-20 10:00:00",
+    "program_id": "P001",
+    "root_work_id": "W002",
+    "decider_id": "E006",
+    "decision_type": "Budget revision",
+    "status": "Approved",
+    "visibility": "Internal",
+    "reverses_id": null,
+    "decision_text": "Budget revision: Build for program 01; apply revised operational instruction.",
+    "text": "Budget revision: Build for program 01; apply revised operational instruction.",
+    "impacts": [],
+    "notifications": [],
+    "audit_events": [],
+    "note": null,
+    "recipients": [],
+    "reverses": null,
+    "reversed_by": null,
+    "excluded": [],
+    "review_items": [],
+    "insights": null
+  }
+}

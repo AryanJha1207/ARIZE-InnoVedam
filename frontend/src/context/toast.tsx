@@ -3,6 +3,7 @@ import React, {
   useContext,
   useState,
   useCallback,
+  useEffect,
 } from 'react'
 import { CheckCircle, XCircle, AlertTriangle, Info, X, type LucideIcon } from 'lucide-react'
 
@@ -43,6 +44,15 @@ export const RippleToastProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const warning = useCallback((title: string, message?: string) => add('warning', title, message), [add])
   const info = useCallback((title: string, message?: string) => add('info', title, message), [add])
   const dismiss = useCallback((id: string) => setToasts((prev) => prev.filter((t) => t.id !== id)), [])
+
+  useEffect(() => {
+    const handleApiError = (event: Event) => {
+      const detail = (event as CustomEvent<{ status?: number; code?: string; message?: string }>).detail
+      error(detail?.status ? `API error ${detail.status}` : 'API unavailable', detail?.message ?? detail?.code)
+    }
+    window.addEventListener('ripple:api-error', handleApiError)
+    return () => window.removeEventListener('ripple:api-error', handleApiError)
+  }, [error])
 
   return (
     <ToastContext.Provider value={{ toasts, success, error, warning, info, dismiss }}>

@@ -1,0 +1,26 @@
+{
+  "status": 200,
+  "body": {
+    "decision_id": "B003",
+    "timestamp": "2026-09-21 09:00:00",
+    "program_id": "P003",
+    "root_work_id": "W030",
+    "decider_id": "E030",
+    "decision_type": "Budget revision",
+    "status": "Approved",
+    "visibility": "Confidential",
+    "reverses_id": null,
+    "decision_text": "Budget revision: Security review for program 03; apply revised operational instruction.",
+    "text": "Budget revision: Security review for program 03; apply revised operational instruction.",
+    "impacts": [],
+    "notifications": [],
+    "audit_events": [],
+    "note": null,
+    "recipients": [],
+    "reverses": null,
+    "reversed_by": null,
+    "excluded": [],
+    "review_items": [],
+    "insights": null
+  }
+}

@@ -1,10 +1,10 @@
 import React, { lazy, Suspense } from 'react'
-import { createBrowserRouter, Navigate } from 'react-router'
+import { createBrowserRouter, Navigate, Outlet } from 'react-router'
 import { AppShell } from '@/components/layout/AppShell'
-import { Shell } from '@/components/common/Shell'
 import { EmptyState } from '@/components/common/EmptyState'
 import { SkeletonBlock } from '@/components/common/Loading'
 import { Network, BellRing } from 'lucide-react'
+import { useSession } from '@/state/user'
 
 // ─── RIPPLE Pages ───────────────────────────────────────────────────
 const Overview      = lazy(() => import('@/pages/ripple/Overview'))
@@ -16,6 +16,7 @@ const Employees      = lazy(() => import('@/pages/ripple/Employees'))
 const AccessControl  = lazy(() => import('@/pages/ripple/AccessControl'))
 const AuditHistory   = lazy(() => import('@/pages/ripple/AuditHistory'))
 const Settings       = lazy(() => import('@/pages/ripple/Settings'))
+const Login          = lazy(() => import('@/pages/Login'))
 
 // ─── Legacy Pages ────────────────────────────────────────────────────
 const DashboardPage      = lazy(() => import('@/pages/Dashboard'))
@@ -84,8 +85,29 @@ const wrap = (El: React.ComponentType, legacy = false) => (
   </Suspense>
 )
 
+// Authentication guard - redirects to /login if no user
+const RequireAuth: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
+  const { user, loading } = useSession()
+  if (loading) return <RippleFallback />
+  if (!user) return <Navigate to={`/login?next=${encodeURIComponent(window.location.pathname)}`} replace />
+  return children ?? <Outlet />
+}
+
+// Role-aware default landing
 const DefaultLandingRedirect: React.FC = () => {
+  const { user, isManager, isConfidential } = useSession()
   let target = '/overview'
+
+  // Role-aware default: Manager or Confidential → /overview; others → /my-tasks
+  if (user) {
+    if (isManager || isConfidential) {
+      target = '/overview'
+    } else {
+      target = '/my-tasks'
+    }
+  }
+
+  // Override with saved preference
   try {
     const raw = localStorage.getItem('ripple_settings_v1')
     if (raw) {
@@ -95,16 +117,17 @@ const DefaultLandingRedirect: React.FC = () => {
       }
     }
   } catch {
-    // fallback to /overview
+    // fallback to role-based default
   }
   return <Navigate to={target} replace />
 }
 
 export const router = createBrowserRouter([
-  // ── Primary RIPPLE App ───────────────────────────────────────────
+  { path: '/login', element: wrap(Login) },
+  // ── Primary RIPPLE App ─────────────────────────────────────────────
   {
     path: '/',
-    element: <AppShell />,
+    element: <RequireAuth><AppShell /></RequireAuth>,
     children: [
       { index: true, element: <DefaultLandingRedirect /> },
       { path: 'overview',       element: wrap(Overview) },
@@ -113,6 +136,7 @@ export const router = createBrowserRouter([
       { path: 'notifications',  element: wrap(Notifications) },
       { path: 'my-tasks',       element: wrap(MyTasks) },
       { path: 'employees',      element: wrap(Employees) },
+      { path: 'admin',          element: wrap(AdminPage, true) },
       { path: 'access-control', element: wrap(AccessControl) },
       { path: 'audit-history',  element: wrap(AuditHistory) },
       { path: 'settings',       element: wrap(Settings) },
@@ -122,7 +146,7 @@ export const router = createBrowserRouter([
   // ── Legacy Routes (old Shell) ────────────────────────────────────
   {
     path: '/legacy',
-    element: <Shell />,
+    element: <RequireAuth />,
     children: [
       { index: true,                        element: wrap(DashboardPage, true) },
       { path: 'decisions',                  element: wrap(DecisionsWorkspace, true) },
@@ -137,9 +161,9 @@ export const router = createBrowserRouter([
 
   // ── Dev tools ────────────────────────────────────────────────────
   ...(import.meta.env.DEV
-    ? [{ path: '/__kit', element: wrap(KitShowcase, true) }]
+    ? [{ path: '/__kit', element: <RequireAuth>{wrap(KitShowcase, true)}</RequireAuth> }]
     : []),
 
   // ── Catch-all ────────────────────────────────────────────────────
-  { path: '*', element: <Navigate to="/overview" replace /> },
+  { path: '*', element: <RequireAuth><Navigate to="/overview" replace /></RequireAuth> },
 ])

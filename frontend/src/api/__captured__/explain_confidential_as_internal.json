@@ -1,0 +1,10 @@
+{
+  "status": 200,
+  "body": {
+    "decision_id": "B003",
+    "summary": "Decision B003 (Approved) is confidential. Your visible affected work items: none visible.",
+    "affected_items_count": 0,
+    "recipients_count": 0,
+    "reasons": []
+  }
+}

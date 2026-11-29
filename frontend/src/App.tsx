@@ -10,16 +10,29 @@ export function App() {
     <SWRConfig
       value={{
         dedupingInterval: 2000,
-        revalidateOnFocus: false,
+        revalidateOnFocus: true,
         errorRetryCount: 2,
+        keepPreviousData: true,
         shouldRetryOnError: (err) => {
           if (err instanceof ApiError) {
-            // Do not retry 401 unauthenticated, 403 forbidden, 404 not_found
-            if ([401, 403, 404].includes(err.status)) {
+            // Do not retry 4xx errors
+            if (err.status >= 400 && err.status < 500) {
               return false
             }
           }
           return true
+        },
+        onError: (err) => {
+          if (err instanceof ApiError) {
+            window.dispatchEvent(new CustomEvent('ripple:api-error', {
+              detail: { status: err.status, code: err.code, message: err.message },
+            }))
+            if (err.status === 401) {
+              // Logout and redirect to login
+              window.dispatchEvent(new Event('ripple:logout'))
+              window.location.assign('/login')
+            }
+          }
         },
       }}
     >

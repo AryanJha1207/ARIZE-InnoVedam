@@ -1,0 +1,17 @@
+{
+  "status": 200,
+  "body": {
+    "decision_type": "Reschedule",
+    "program_id": null,
+    "root_work_id": null,
+    "deliverable": null,
+    "reverses_id": null,
+    "instruction": "We should delay things",
+    "confidentiality_hint": "Internal",
+    "missing": [
+      "program_id",
+      "deliverable"
+    ],
+    "confidence": 0.2
+  }
+}
