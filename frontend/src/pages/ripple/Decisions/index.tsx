@@ -254,10 +254,10 @@ const DecisionComposer: React.FC<{ open: boolean; onClose: () => void; onCreated
     try {
       const result = await api.interpret({ text, visibility })
       setInterpretation(result)
-      if (result.interpretation.program_id) setProgram(result.interpretation.program_id)
-      if (result.interpretation.root_work_id) setRoot(result.interpretation.root_work_id)
-      if (result.interpretation.decision_type) setType(result.interpretation.decision_type)
-      if (result.interpretation.reverses_id) setReverses(result.interpretation.reverses_id)
+      setProgram(result.interpretation.program_id ?? '')
+      setRoot(result.interpretation.root_work_id ?? '')
+      setType(result.interpretation.decision_type ?? '')
+      setReverses(result.interpretation.reverses_id ?? '')
     } catch (e) {
       setMessage(explainError(e instanceof ApiError ? e : new Error(String(e))))
     } finally {

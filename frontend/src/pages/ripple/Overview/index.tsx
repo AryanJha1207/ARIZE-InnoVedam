@@ -62,12 +62,12 @@ const Overview: React.FC = () => {
     anchor.href = url; anchor.download = 'ripple-decisions.csv'; anchor.click(); URL.revokeObjectURL(url)
   }
 
-  if (!dashboard && !errors.length) return <div className="mx-auto max-w-6xl space-y-4 p-6"><SkeletonBlock height={44} /><SkeletonBlock height={160} /><SkeletonBlock height={280} /></div>
+  if (!dashboard && !errors.length) return <div className="mx-auto max-w-[1440px] space-y-4 px-4 py-6 sm:px-6"><SkeletonBlock height={44} /><SkeletonBlock height={160} /><SkeletonBlock height={280} /></div>
 
-  return <div className="mx-auto max-w-6xl space-y-6 p-6">
+  return <div className="mx-auto max-w-[1440px] space-y-6 px-4 py-6 sm:px-6">
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div><p className="text-xs font-semibold uppercase tracking-widest text-brand-600">Overview</p><h1 className="mt-1 text-2xl font-semibold text-ws-900">Live decision activity</h1></div>
-      <div className="flex flex-wrap gap-2"><select value={dateWindow} onChange={(event) => setDateWindow(event.target.value as DateWindow)} className="rounded-md border border-ws-200 bg-white px-3 text-sm"><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="90d">Last 90 days</option><option value="all">All time</option></select><Button variant="secondary" size="sm" leadingIcon={<RefreshCw size={14} />} onClick={() => void refresh()}>Refresh</Button><Button variant="secondary" size="sm" leadingIcon={<Download size={14} />} onClick={exportCsv}>Export CSV</Button></div>
+      <div className="flex flex-wrap items-center gap-2"><select value={dateWindow} onChange={(event) => setDateWindow(event.target.value as DateWindow)} className="h-9 rounded-md border border-ws-200 bg-white px-3 text-sm"><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="90d">Last 90 days</option><option value="all">All time</option></select><Button variant="secondary" size="sm" leadingIcon={<RefreshCw size={14} />} onClick={() => void refresh()}>Refresh</Button><Button variant="secondary" size="sm" leadingIcon={<Download size={14} />} onClick={exportCsv}>Export CSV</Button></div>
     </header>
     {errors.map((error, index) => <ErrorBanner key={index} error={error} onRetry={() => void refresh()} />)}
 

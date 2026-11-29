@@ -32,9 +32,9 @@ const Employees: React.FC = () => {
     const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'ripple-employees.csv'; anchor.click(); URL.revokeObjectURL(url)
   }
 
-  if (isLoading) return <div className="mx-auto max-w-6xl space-y-4 p-6"><SkeletonBlock height={44} /><SkeletonBlock height={280} /></div>
+  if (isLoading) return <div className="mx-auto max-w-[1440px] space-y-4 px-4 py-6 sm:px-6"><SkeletonBlock height={44} /><SkeletonBlock height={280} /></div>
 
-  return <div className="mx-auto max-w-6xl space-y-5 p-6">
+  return <div className="mx-auto max-w-[1440px] space-y-5 px-4 py-6 sm:px-6">
     <header className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-widest text-brand-600">Directory</p><h1 className="mt-1 text-2xl font-semibold text-ws-900">Employees & Teams</h1><p className="mt-1 text-sm text-ws-500">{employees.length} employees · {teams.length} teams{org ? ` · ${org.work_items} work items` : ''}</p></div><div className="flex gap-2"><button disabled title="Managed by workbook import (Admin)" className="cursor-not-allowed rounded-md border border-ws-200 px-3 py-2 text-sm text-ws-400">Add employee</button><button onClick={exportCsv} className="flex items-center gap-2 rounded-md border border-ws-200 bg-white px-3 py-2 text-sm text-ws-700"><Download size={14} />Export CSV</button></div></header>
     {error && <ErrorBanner error={error} onRetry={() => void mutate()} />}
     <nav className="flex gap-1 border-b border-ws-200">{([['employees', 'Employees'], ['teams', 'Teams'], ['org', 'Org chart']] as const).map(([key, label]) => <button key={key} onClick={() => setTab(key)} className={`border-b-2 px-3 py-2 text-sm ${tab === key ? 'border-brand-600 font-semibold text-brand-700' : 'border-transparent text-ws-500'}`}>{label}</button>)}</nav>

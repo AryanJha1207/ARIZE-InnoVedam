@@ -9,6 +9,7 @@ import {
   Handle,
   Position,
   MarkerType,
+  useReactFlow,
   type Edge,
   type Node,
   type NodeProps,
@@ -117,6 +118,17 @@ const nodeTypes = {
   impactNode: ImpactNodeComponent,
 }
 
+const FitViewOnChange: React.FC<{ trigger: string }> = ({ trigger }) => {
+  const { fitView } = useReactFlow()
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      void fitView({ padding: 0.2, duration: 250 })
+    })
+    return () => cancelAnimationFrame(id)
+  }, [trigger, fitView])
+  return null
+}
+
 const ImpactExplorer: React.FC = () => {
   const [params, setParams] = useSearchParams()
   const { data: decisions = [] } = useDecisions()
@@ -222,9 +234,41 @@ const ImpactExplorer: React.FC = () => {
 
     const impacts = new Map(activeImpacts.map((row) => [row.work_id, row]))
     const depths = new Map<string, number>()
+    const topoDepth = new Map<string, number>()
     const root = detail?.decision.root_work_id
 
-    // Compute topological depth from root work item
+    // Compute full DAG topological depth so all connected nodes flow left-to-right
+    const inDegree = new Map<string, number>()
+    const adj = new Map<string, string[]>()
+    for (const node of graph.nodes) {
+      inDegree.set(node.work_id, 0)
+      adj.set(node.work_id, [])
+    }
+    for (const edge of graph.edges) {
+      if (inDegree.has(edge.source) && inDegree.has(edge.target)) {
+        adj.get(edge.source)!.push(edge.target)
+        inDegree.set(edge.target, (inDegree.get(edge.target) ?? 0) + 1)
+      }
+    }
+    const topoQueue: string[] = []
+    for (const [wid, deg] of inDegree.entries()) {
+      if (deg === 0) {
+        topoDepth.set(wid, 0)
+        topoQueue.push(wid)
+      }
+    }
+    while (topoQueue.length > 0) {
+      const curr = topoQueue.shift()!
+      const currDepth = topoDepth.get(curr) ?? 0
+      for (const next of adj.get(curr) ?? []) {
+        topoDepth.set(next, Math.max(topoDepth.get(next) ?? 0, currDepth + 1))
+        const rem = (inDegree.get(next) ?? 1) - 1
+        inDegree.set(next, rem)
+        if (rem === 0) topoQueue.push(next)
+      }
+    }
+
+    // Compute BFS depth from root work item when available
     if (root && root !== 'REDACTED') {
       depths.set(root, 0)
       const queue = [root]
@@ -259,7 +303,7 @@ const ImpactExplorer: React.FC = () => {
     // Place work nodes
     const workNodes: Node[] = visibleGraphNodes.map((node) => {
       const impact = impacts.get(node.work_id)
-      const depth = impact?.depth ?? depths.get(node.work_id) ?? 0
+      const depth = impact?.depth ?? depths.get(node.work_id) ?? topoDepth.get(node.work_id) ?? 0
       const row = columnCount.get(depth) ?? 0
       columnCount.set(depth, row + 1)
 
@@ -319,12 +363,14 @@ const ImpactExplorer: React.FC = () => {
 
     // If "+ People" layer is toggled, add Owner and Team nodes
     if (showPeople) {
-      const maxWorkX = Math.max(0, ...[...depths.values(), ...activeImpacts.map((i) => i.depth)])
+      const maxWorkX = Math.max(0, ...[...depths.values(), ...topoDepth.values(), ...activeImpacts.map((i) => i.depth)])
       const owners = new Set(visibleGraphNodes.flatMap((node) => (!node.restricted && node.owner_id ? [node.owner_id] : [])))
       const teams = new Set([...owners].flatMap((ownerId) => (byId[ownerId]?.team ? [byId[ownerId].team] : [])))
 
       const ownerRows = [...owners].map((ownerId, index): Node => ({
         id: `person:${ownerId}`,
+        targetPosition: Position.Left,
+        sourcePosition: Position.Right,
         position: { x: (maxWorkX + 1) * 280, y: index * 90 },
         data: {
           label: (
@@ -339,6 +385,7 @@ const ImpactExplorer: React.FC = () => {
 
       const teamRows = [...teams].map((name, index): Node => ({
         id: `team:${name}`,
+        targetPosition: Position.Left,
         position: { x: (maxWorkX + 2) * 280, y: index * 90 },
         data: {
           label: (
@@ -572,6 +619,7 @@ const ImpactExplorer: React.FC = () => {
               >
                 <Background color="#cbd5e1" gap={16} />
                 <Controls position="top-left" />
+                <FitViewOnChange trigger={`${decisionId}:${layout.nodes.length}:${layout.edges.length}:${showPeople}`} />
                 <MiniMap
                   nodeStrokeColor="#94a3b8"
                   nodeColor={(n) => (n.id === selectedWork ? '#2563eb' : '#e2e8f0')}

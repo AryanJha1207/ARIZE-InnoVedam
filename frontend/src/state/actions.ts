@@ -63,28 +63,28 @@ export function useRippleActions() {
 
   const createDraft = useCallback(async (input: Parameters<typeof api.createDecision>[0]) => {
     const detail = await api.createDecision(input)
-    await mutate(endpoints.decisionDetail(detail.decision.decision_id), detail, { revalidate: false })
+    await mutate((key) => Array.isArray(key) && key[0] === endpoints.decisionDetail(detail.decision.decision_id), detail, { revalidate: false })
     await refresh()
     return detail
   }, [mutate, refresh])
 
   const approve = useCallback(async (id: string) => {
     const detail = await api.approveDecision(id)
-    await mutate(endpoints.decisionDetail(id), detail, { revalidate: false })
+    await mutate((key) => Array.isArray(key) && key[0] === endpoints.decisionDetail(id), detail, { revalidate: false })
     await refresh()
     return detail
   }, [mutate, refresh])
 
   const processDecision = useCallback(async (id: string) => {
     const detail = await api.processDecision(id)
-    await mutate(endpoints.decisionDetail(id), detail, { revalidate: false })
+    await mutate((key) => Array.isArray(key) && key[0] === endpoints.decisionDetail(id), detail, { revalidate: false })
     await refresh()
     return detail
   }, [mutate, refresh])
 
   const reverse = useCallback(async (id: string, text?: string) => {
     const detail = await api.reverseDecision(id, text)
-    await mutate(endpoints.decisionDetail(detail.decision.decision_id), detail, { revalidate: false })
+    await mutate((key) => Array.isArray(key) && key[0] === endpoints.decisionDetail(detail.decision.decision_id), detail, { revalidate: false })
     await refresh()
     return detail
   }, [mutate, refresh])
