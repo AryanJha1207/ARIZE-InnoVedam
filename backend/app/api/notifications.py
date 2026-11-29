@@ -72,3 +72,16 @@ def resolve_notification(
         action=req.action,
         note=req.note,
     )
+
+
+@router.post("/{notification_id}/view", response_model=Notification)
+def view_notification(
+    notification_id: str,
+    db: sqlite3.Connection = Depends(get_db),
+    viewer: Employee = Depends(require_user),
+):
+    return actions.mark_viewed(
+        conn=db,
+        notification_id=notification_id,
+        viewer=viewer,
+    )

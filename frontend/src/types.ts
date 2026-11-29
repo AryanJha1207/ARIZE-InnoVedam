@@ -16,7 +16,7 @@ export interface ItemRef { work_id: string; deliverable: string; program_id: str
 export interface ImpactItem { work_id: string; depth: number; kind: ImpactKind; via_work_id: string | null; path: string[]; owner_id: string; work_status: ItemStatus; notify_owner: boolean; reason: string }
 export interface ExcludedItem { work_id: string; reason: string }
 export interface NotificationContent { redacted: boolean; your_items?: ItemRef[]; decision_type?: string | null; decision_text?: string | null; decider_id?: string | null; safe_context?: string | null; message?: string }
-export interface Notification { notification_id: string; decision_id: string; recipient_id: string; kind: NotificationKind; work_ids: string[]; status: ActionStatus; supersedes_id: string | null; content: NotificationContent; history?: string[]; created_at?: string; updated_at?: string }
+export interface Notification { notification_id: string; decision_id: string; recipient_id: string; kind: NotificationKind; work_ids: string[]; status: ActionStatus; supersedes_id: string | null; content: NotificationContent; history?: string[]; created_at?: string; updated_at?: string; viewed_at?: string | null; viewed_by?: string | null }
 export interface ReviewItem { review_id: string; decision_id: string; reason: string; state: "Open" | "Resolved" }
 export interface DecisionDetail { decision: Decision; impact: ImpactItem[]; excluded: ExcludedItem[]; recipients: string[]; notifications: Notification[]; reverses: string | null; reversed_by: string | null; review_items: ReviewItem[]; note: string | null; audit_events?: AuditEvent[] }
 export interface Interpretation { decision_type: DecisionType; program_id: string | null; root_work_id: string | null; deliverable: string | null; reverses_id: string | null; instruction: string | null; visibility: Visibility | null; missing: string[]; confidence: number; source?: "structured" | "template" | "llm" }
@@ -37,3 +37,5 @@ export interface OrgSummary { employees: number; work_items: number; dependencie
 export interface ExplainResponse { text: string; source?: "llm" | "template"; decision_id?: string; affected_items_count?: number; recipients_count?: number; reasons?: string[] }
 export interface ResolveRequest { action: "withdraw" | "compensated"; note?: string | null }
 export interface ReplayRequest { split?: "dev" | "holdout" | "all" }
+export interface LoginRequest { identifier: string; password: string; remember?: boolean }
+export interface LoginResponse { token: string; user: Employee; expires_in: number }

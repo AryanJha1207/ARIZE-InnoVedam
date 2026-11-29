@@ -110,3 +110,12 @@ def get_decision(
     viewer: Employee = Depends(require_user),
 ):
     return decisions.get_decision_detail_conn(db, decision_id, viewer)
+
+
+@router.delete("/{decision_id}")
+def delete_decision(
+    decision_id: str,
+    db: sqlite3.Connection = Depends(get_db),
+    viewer: Employee = Depends(require_user),
+):
+    return decisions.delete_decision(db, decision_id, viewer)

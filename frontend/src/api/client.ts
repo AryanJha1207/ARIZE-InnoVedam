@@ -16,6 +16,8 @@ import type {
   AuditEvent,
   BenchmarkResult,
   ReplayRequest,
+  LoginRequest,
+  LoginResponse,
   Clearance,
   ErrorResponse,
 } from '@/types'
@@ -48,13 +50,22 @@ export class ApiError extends Error {
   }
 }
 
-// Module-level current user ID state
+// Module-level current user ID & auth token state
 let currentUserId = ''
 let currentClearance: Clearance = 'Internal'
+let currentAuthToken = ''
 
 export function setClientUser(id: string, clearance: Clearance = 'Internal') {
   currentUserId = id
   currentClearance = clearance
+}
+
+export function setClientToken(token: string) {
+  currentAuthToken = token
+}
+
+export function getClientToken(): string {
+  return currentAuthToken
 }
 
 export function getClientUserId(): string {
@@ -130,10 +141,16 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     headers.set('Content-Type', 'application/json')
   }
 
-  // Always send X-User except for /api/health and /api/employees
+  // Send Authorization Bearer token when signed in, plus X-User for compatibility/override
   const userHeader = options.asUser ?? currentUserId
-  if (path !== '/api/health' && path !== '/api/employees') {
-    headers.set('X-User', userHeader)
+  const isPublicAuthPath = path === '/api/health' || path === '/api/employees' || path === '/api/auth/login' || path === '/api/auth/logout'
+  if (!isPublicAuthPath) {
+    if (currentAuthToken && !options.asUser) {
+      headers.set('Authorization', `Bearer ${currentAuthToken}`)
+    }
+    if (userHeader) {
+      headers.set('X-User', userHeader)
+    }
   }
 
   let res: Response
@@ -168,6 +185,9 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 
 export const endpoints = {
   health: '/api/health',
+  authLogin: '/api/auth/login',
+  authLogout: '/api/auth/logout',
+  authMe: '/api/auth/me',
   employees: '/api/employees',
   orgSummary: '/api/org/summary',
   dashboard: '/api/dashboard',
@@ -188,6 +208,7 @@ export const endpoints = {
   notifications: '/api/notifications',
   notificationTransition: (id: string) => `/api/notifications/${id}/transition`,
   notificationResolve: (id: string) => `/api/notifications/${id}/resolve`,
+  notificationView: (id: string) => `/api/notifications/${id}/view`,
   audit: '/api/audit',
   benchmark: '/api/benchmark/run',
   jury: '/api/jury/run',
@@ -202,6 +223,48 @@ export const api = {
       return { ok: true }
     }
     return request<{ ok: boolean }>('/api/health')
+  },
+
+  // Auth
+  async login(req: LoginRequest): Promise<LoginResponse> {
+    if (isMockMode()) {
+      await simulateDelay(150, 300)
+      checkMockFailure()
+      const cleaned = req.identifier.trim().split('@')[0].toUpperCase()
+      const emp = mocks.getMockEmployees().find((e) => e.employee_id.toUpperCase() === cleaned)
+      const pass = req.password.trim()
+      const validPass = emp && (pass === 'ripple' || pass === 'ripple123' || pass === emp.employee_id.toLowerCase() || pass === `${emp.employee_id.toLowerCase()}@ripple`)
+      if (!emp || !validPass) {
+        throw new ApiError(401, 'unauthenticated', 'Invalid Employee ID or password')
+      }
+      return { token: `mock-token-${emp.employee_id}`, user: emp, expires_in: req.remember ? 604800 : 86400 }
+    }
+    return request<LoginResponse>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(req),
+    })
+  },
+
+  async getMe(): Promise<Employee> {
+    if (isMockMode()) {
+      await simulateDelay(80, 150)
+      checkMockFailure()
+      const emp = mocks.getMockEmployees().find((e) => e.employee_id === currentUserId)
+      if (!emp) throw new ApiError(401, 'unauthenticated', 'Not signed in')
+      return emp
+    }
+    return request<Employee>('/api/auth/me')
+  },
+
+  async logout(): Promise<{ ok: boolean }> {
+    if (isMockMode()) {
+      return { ok: true }
+    }
+    try {
+      return await request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' })
+    } catch {
+      return { ok: true }
+    }
   },
 
   // P0 - Employees
@@ -295,7 +358,7 @@ export const api = {
     if (isMockMode()) {
       await simulateDelay()
       checkMockFailure()
-      return toDecisionDetail(mocks.getMockCreateDecision(req), currentClearance)
+      return toDecisionDetail(mocks.getMockCreateDecision(req, currentUserId || 'E012'), currentClearance)
     }
     const live = await request<unknown>('/api/decisions', {
       method: 'POST',
@@ -344,7 +407,7 @@ export const api = {
     if (isMockMode()) {
       await simulateDelay()
       checkMockFailure()
-      return toDecisionDetail(mocks.getMockPreviewDecision(), currentClearance)
+      return toDecisionDetail(mocks.getMockPreviewDecision(id, currentClearance), currentClearance)
     }
     const live = await request<unknown>(`/api/decisions/${id}/preview`)
     return toDecisionDetail(live, currentClearance)
@@ -355,7 +418,7 @@ export const api = {
     if (isMockMode()) {
       await simulateDelay()
       checkMockFailure()
-      return toDecisionDetail(mocks.getMockDecision(id, currentClearance), currentClearance)
+      return toDecisionDetail(mocks.getMockApproveDecision(id, currentUserId || 'E012'), currentClearance)
     }
     const live = await request<unknown>(`/api/decisions/${id}/approve`, { method: 'POST' })
     return toDecisionDetail(live, currentClearance)
@@ -366,7 +429,7 @@ export const api = {
     if (isMockMode()) {
       await simulateDelay()
       checkMockFailure()
-      return toDecisionDetail(mocks.getMockDecision(id, currentClearance), currentClearance)
+      return toDecisionDetail(mocks.getMockApproveDecision(id, currentUserId || 'E012'), currentClearance)
     }
     const live = await request<unknown>(`/api/decisions/${id}/process`, { method: 'POST' })
     return toDecisionDetail(live, currentClearance)
@@ -384,6 +447,18 @@ export const api = {
       body: JSON.stringify({ text }),
     })
     return toDecisionDetail(live, currentClearance)
+  },
+
+  // Delete UI-created / Demo Decision
+  async deleteDecision(id: string): Promise<{ ok: boolean; deleted: string }> {
+    if (isMockMode()) {
+      await simulateDelay(100, 200)
+      checkMockFailure()
+      return mocks.deleteMockDecision(id)
+    }
+    return request<{ ok: boolean; deleted: string }>(`/api/decisions/${id}`, {
+      method: 'DELETE',
+    })
   },
 
   // P1 - Revise Decision (always 501)
@@ -424,7 +499,7 @@ export const api = {
     if (isMockMode()) {
       await simulateDelay()
       checkMockFailure()
-      return toGraph(mocks.getMockGraph())
+      return toGraph(mocks.getMockGraph(programId))
     }
     const live = await request<unknown>(`/api/programs/${programId}/graph`)
     return toGraph(live)
@@ -435,7 +510,7 @@ export const api = {
     if (isMockMode()) {
       await simulateDelay()
       checkMockFailure()
-      let notifs = mocks.getMockNotifications(q?.mine ?? true).map((notification) => toNotification(notification))
+      let notifs = mocks.getMockNotifications(q?.mine ?? true, currentUserId).map((notification) => toNotification(notification))
       if (q?.decision_id) notifs = notifs.filter((n) => n.decision_id === q.decision_id)
       if (q?.status) notifs = notifs.filter((n) => n.status === q.status)
       return notifs
@@ -454,7 +529,7 @@ export const api = {
     if (isMockMode()) {
       await simulateDelay()
       checkMockFailure()
-      const n = toNotification(mocks.getMockTransition())
+      const n = toNotification(mocks.getMockTransition(id, req.to))
       n.status = req.to
       return n
     }
@@ -477,6 +552,18 @@ export const api = {
     const live = await request<unknown>(`/api/notifications/${id}/resolve`, {
       method: 'POST',
       body: JSON.stringify(req),
+    })
+    return toNotification(live)
+  },
+
+  // Mark notification viewed without changing action status
+  async markNotificationViewed(id: string): Promise<Notification> {
+    if (isMockMode()) {
+      checkMockFailure()
+      return toNotification(mocks.getMockMarkViewed(id, currentUserId))
+    }
+    const live = await request<unknown>(`/api/notifications/${id}/view`, {
+      method: 'POST',
     })
     return toNotification(live)
   },

@@ -1,0 +1,275 @@
+{
+  "created_new": true,
+  "decision": {
+    "decision_id": "D-DEMO-001",
+    "timestamp": "2026-11-29T11:52:36Z",
+    "program_id": "P-DEMO",
+    "root_work_id": "WDEMO-01",
+    "decider_id": "E001",
+    "decision_type": "Scope change",
+    "status": "Approved",
+    "visibility": "Internal",
+    "reverses_id": null,
+    "decision_text": "Scope change: Cross-Team Delivery Change for program P-DEMO; update WDEMO-01 delivery timeline and align Product & Marketing deliverables.",
+    "processed": true,
+    "impacts": [
+      {
+        "work_id": "WDEMO-01",
+        "depth": 0,
+        "kind": "root",
+        "via_work_id": null,
+        "path": [
+          "WDEMO-01"
+        ],
+        "owner_id": "E002",
+        "work_status": "Open",
+        "notify_owner": true,
+        "reason": "root"
+      },
+      {
+        "work_id": "WDEMO-02",
+        "depth": 1,
+        "kind": "direct",
+        "via_work_id": "WDEMO-01",
+        "path": [
+          "WDEMO-01",
+          "WDEMO-02"
+        ],
+        "owner_id": "E002",
+        "work_status": "Open",
+        "notify_owner": true,
+        "reason": "WDEMO-01 -> WDEMO-02"
+      },
+      {
+        "work_id": "WDEMO-03",
+        "depth": 1,
+        "kind": "direct",
+        "via_work_id": "WDEMO-01",
+        "path": [
+          "WDEMO-01",
+          "WDEMO-03"
+        ],
+        "owner_id": "E012",
+        "work_status": "Open",
+        "notify_owner": true,
+        "reason": "WDEMO-01 -> WDEMO-03"
+      },
+      {
+        "work_id": "WDEMO-04",
+        "depth": 2,
+        "kind": "indirect",
+        "via_work_id": "WDEMO-02",
+        "path": [
+          "WDEMO-01",
+          "WDEMO-02",
+          "WDEMO-04"
+        ],
+        "owner_id": "E012",
+        "work_status": "Open",
+        "notify_owner": true,
+        "reason": "WDEMO-01 -> WDEMO-02 -> WDEMO-04"
+      },
+      {
+        "work_id": "WDEMO-05",
+        "depth": 2,
+        "kind": "indirect",
+        "via_work_id": "WDEMO-03",
+        "path": [
+          "WDEMO-01",
+          "WDEMO-03",
+          "WDEMO-05"
+        ],
+        "owner_id": "E030",
+        "work_status": "Closed",
+        "notify_owner": false,
+        "reason": "WDEMO-01 -> WDEMO-03 -> WDEMO-05"
+      }
+    ],
+    "excluded": [
+      {
+        "work_id": "WDEMO-05",
+        "reason": "Work item is Closed (R3: owner not notified)"
+      }
+    ],
+    "recipients": [
+      "E002",
+      "E012"
+    ],
+    "notifications": [
+      {
+        "notification_id": "N-D-DEMO-001-1",
+        "idempotency_key": "D-DEMO-001:E002",
+        "decision_id": "D-DEMO-001",
+        "recipient_id": "E002",
+        "kind": "action",
+        "work_ids": [
+          "WDEMO-01",
+          "WDEMO-02"
+        ],
+        "status": "Pending",
+        "supersedes_id": null,
+        "created_at": "2026-11-29T11:52:36Z",
+        "updated_at": "2026-11-29T11:52:36Z",
+        "viewed_at": null,
+        "viewed_by": null,
+        "history": [
+          "Notification created for WDEMO-01, WDEMO-02"
+        ],
+        "content": {
+          "redacted": false,
+          "decision_type": "Scope change",
+          "decision_text": "Scope change: Cross-Team Delivery Change for program P-DEMO; update WDEMO-01 delivery timeline and align Product & Marketing deliverables.",
+          "message": "Scope change on P-DEMO (WDEMO-01): review WDEMO-01, WDEMO-02.",
+          "your_items": [
+            {
+              "work_id": "WDEMO-01",
+              "deliverable": "Product Delivery Scope",
+              "program_id": "P-DEMO",
+              "due_date": "2026-12-10"
+            },
+            {
+              "work_id": "WDEMO-02",
+              "deliverable": "Core Architecture Alignment",
+              "program_id": "P-DEMO",
+              "due_date": "2026-12-12"
+            }
+          ]
+        }
+      },
+      {
+        "notification_id": "N-D-DEMO-001-2",
+        "idempotency_key": "D-DEMO-001:E012",
+        "decision_id": "D-DEMO-001",
+        "recipient_id": "E012",
+        "kind": "action",
+        "work_ids": [
+          "WDEMO-03",
+          "WDEMO-04"
+        ],
+        "status": "Pending",
+        "supersedes_id": null,
+        "created_at": "2026-11-29T11:52:36Z",
+        "updated_at": "2026-11-29T11:52:36Z",
+        "viewed_at": null,
+        "viewed_by": null,
+        "history": [
+          "Notification created for WDEMO-03, WDEMO-04"
+        ],
+        "content": {
+          "redacted": false,
+          "decision_type": "Scope change",
+          "decision_text": "Scope change: Cross-Team Delivery Change for program P-DEMO; update WDEMO-01 delivery timeline and align Product & Marketing deliverables.",
+          "message": "Scope change on P-DEMO (WDEMO-01): review WDEMO-03, WDEMO-04.",
+          "your_items": [
+            {
+              "work_id": "WDEMO-03",
+              "deliverable": "Cross-Team Launch Readiness",
+              "program_id": "P-DEMO",
+              "due_date": "2026-12-14"
+            },
+            {
+              "work_id": "WDEMO-04",
+              "deliverable": "Campaign Collateral Update",
+              "program_id": "P-DEMO",
+              "due_date": "2026-12-16"
+            }
+          ]
+        }
+      }
+    ],
+    "audit_events": [
+      {
+        "decision_id": "D-DEMO-001",
+        "event": "approved",
+        "actor": "E001",
+        "detail": {
+          "status": "Approved",
+          "source": "seed_demo_notifications"
+        },
+        "ts": "2026-11-29T11:52:36Z"
+      }
+    ]
+  },
+  "notifications": [
+    {
+      "notification_id": "N-D-DEMO-001-1",
+      "idempotency_key": "D-DEMO-001:E002",
+      "decision_id": "D-DEMO-001",
+      "recipient_id": "E002",
+      "kind": "action",
+      "work_ids": [
+        "WDEMO-01",
+        "WDEMO-02"
+      ],
+      "status": "Pending",
+      "supersedes_id": null,
+      "created_at": "2026-11-29T11:52:36Z",
+      "updated_at": "2026-11-29T11:52:36Z",
+      "viewed_at": null,
+      "viewed_by": null,
+      "history": [
+        "Notification created for WDEMO-01, WDEMO-02"
+      ],
+      "content": {
+        "redacted": false,
+        "decision_type": "Scope change",
+        "decision_text": "Scope change: Cross-Team Delivery Change for program P-DEMO; update WDEMO-01 delivery timeline and align Product & Marketing deliverables.",
+        "message": "Scope change on P-DEMO (WDEMO-01): review WDEMO-01, WDEMO-02.",
+        "your_items": [
+          {
+            "work_id": "WDEMO-01",
+            "deliverable": "Product Delivery Scope",
+            "program_id": "P-DEMO",
+            "due_date": "2026-12-10"
+          },
+          {
+            "work_id": "WDEMO-02",
+            "deliverable": "Core Architecture Alignment",
+            "program_id": "P-DEMO",
+            "due_date": "2026-12-12"
+          }
+        ]
+      }
+    },
+    {
+      "notification_id": "N-D-DEMO-001-2",
+      "idempotency_key": "D-DEMO-001:E012",
+      "decision_id": "D-DEMO-001",
+      "recipient_id": "E012",
+      "kind": "action",
+      "work_ids": [
+        "WDEMO-03",
+        "WDEMO-04"
+      ],
+      "status": "Pending",
+      "supersedes_id": null,
+      "created_at": "2026-11-29T11:52:36Z",
+      "updated_at": "2026-11-29T11:52:36Z",
+      "viewed_at": null,
+      "viewed_by": null,
+      "history": [
+        "Notification created for WDEMO-03, WDEMO-04"
+      ],
+      "content": {
+        "redacted": false,
+        "decision_type": "Scope change",
+        "decision_text": "Scope change: Cross-Team Delivery Change for program P-DEMO; update WDEMO-01 delivery timeline and align Product & Marketing deliverables.",
+        "message": "Scope change on P-DEMO (WDEMO-01): review WDEMO-03, WDEMO-04.",
+        "your_items": [
+          {
+            "work_id": "WDEMO-03",
+            "deliverable": "Cross-Team Launch Readiness",
+            "program_id": "P-DEMO",
+            "due_date": "2026-12-14"
+          },
+          {
+            "work_id": "WDEMO-04",
+            "deliverable": "Campaign Collateral Update",
+            "program_id": "P-DEMO",
+            "due_date": "2026-12-16"
+          }
+        ]
+      }
+    }
+  ]
+}

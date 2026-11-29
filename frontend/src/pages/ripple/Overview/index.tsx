@@ -2,9 +2,11 @@ import React, { useMemo, useState } from 'react'
 import useSWR from 'swr'
 import { Link } from 'react-router'
 import { Activity, Download, RefreshCw } from 'lucide-react'
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, AreaChart, Area } from 'recharts'
 import { api } from '@/api/client'
 import { useSession } from '@/state/user'
 import { Button, Card, Redacted, StatusBadge } from '@/components/ui'
+import { EntityLink } from '@/components/ui/EntityLink'
 import { ErrorBanner, SkeletonBlock } from '@/components/common'
 
 const dateWindows = { '7d': 7, '30d': 30, '90d': 90, all: Infinity } as const
@@ -14,7 +16,7 @@ function csvCell(value: string | number) { return `"${String(value).replace(/"/g
 
 const Overview: React.FC = () => {
   const { user } = useSession()
-  const [dateWindow, setDateWindow] = useState<DateWindow>('30d')
+  const [dateWindow, setDateWindow] = useState<DateWindow>('all')
   const { data: dashboard, error: dashboardError, mutate: refreshDashboard } = useSWR(user ? ['dashboard', user.employee_id] : null, () => api.getDashboard())
   const { data: notifications = [], error: notificationsError, mutate: refreshNotifications } = useSWR(user ? ['notifications', user.employee_id] : null, () => api.listNotifications({ mine: true }), { refreshInterval: 15000 })
   const { data: decisions = [], error: decisionsError, mutate: refreshDecisions } = useSWR(user ? ['decisions', user.employee_id] : null, () => api.listDecisions())
@@ -49,10 +51,9 @@ const Overview: React.FC = () => {
     return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(-14)
   }, [recentDecisions])
   const pending = notifications.filter((notification) => ['Pending', 'Blocked'].includes(notification.status))
-  const statusCounts = dashboard?.decisions_by_status ?? {}
-  const actionCounts = dashboard?.actions_by_status ?? {}
-  const maxDecision = Math.max(1, ...Object.values(statusCounts))
-  const maxAction = Math.max(1, ...Object.values(actionCounts))
+  const statusData = Object.entries(dashboard?.decisions_by_status ?? {}).map(([name, value]) => ({ name, value }))
+  const actionData = Object.entries(dashboard?.actions_by_status ?? {}).map(([name, value]) => ({ name, value }))
+  const activityData = activity.map(([day, count]) => ({ day: day.slice(5), fullDay: day, count }))
 
   const exportCsv = () => {
     const lines = [['decision_id', 'timestamp', 'program_id', 'status', 'visibility', 'decision_text'], ...recentDecisions.map((decision) => [decision.decision_id, decision.timestamp, decision.program_id, decision.status, decision.visibility, decision.text])]
@@ -88,17 +89,55 @@ const Overview: React.FC = () => {
     </section>
 
     <section className="grid gap-4 lg:grid-cols-2">
-      <Card padding="md"><h2 className="mb-4 font-semibold text-ws-900">Decisions by status</h2>{Object.entries(statusCounts).map(([status, count]) => <div key={status} className="mb-3"><div className="mb-1 flex justify-between text-xs text-ws-600"><span>{status}</span><span>{count}</span></div><div className="h-2 rounded bg-ws-100"><div className="h-2 rounded bg-brand-600" style={{ width: `${Math.max(2, (count / maxDecision) * 100)}%` }} /></div></div>)}</Card>
-      <Card padding="md"><h2 className="mb-4 font-semibold text-ws-900">My actions by status</h2>{Object.entries(actionCounts).map(([status, count]) => <div key={status} className="mb-3"><div className="mb-1 flex justify-between text-xs text-ws-600"><span>{status}</span><span>{count}</span></div><div className="h-2 rounded bg-ws-100"><div className="h-2 rounded bg-info-600" style={{ width: `${Math.max(2, (count / maxAction) * 100)}%` }} /></div></div>)}</Card>
+      <Card padding="md">
+        <h2 className="mb-3 font-semibold text-ws-900">Decisions by status</h2>
+        <div className="h-48">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={statusData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+              <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} allowDecimals={false} />
+              <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} />
+              <Bar dataKey="value" fill="#0d9488" radius={[6, 6, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </Card>
+      <Card padding="md">
+        <h2 className="mb-3 font-semibold text-ws-900">My actions by status</h2>
+        <div className="h-48">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={actionData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+              <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} allowDecimals={false} />
+              <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} />
+              <Bar dataKey="value" fill="#0284c7" radius={[6, 6, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </Card>
     </section>
 
     <section className="grid gap-4 lg:grid-cols-2">
-      <Card padding="md"><h2 className="mb-4 flex items-center gap-2 font-semibold text-ws-900"><Activity size={16} />Decisions over time</h2>{activity.length ? <div className="flex h-36 items-end gap-2 border-b border-ws-200">{activity.map(([day, count]) => <div key={day} className="flex h-full flex-1 flex-col justify-end text-center"><div className="mx-auto w-full max-w-8 rounded-t bg-brand-500" style={{ height: `${Math.max(4, (count / Math.max(...activity.map((item) => item[1]))) * 100)}%` }} title={`${day}: ${count}`} /><span className="mt-1 truncate text-[10px] text-ws-500">{day.slice(5)}</span></div>)}</div> : <p className="text-sm text-ws-500">No decisions in this date range.</p>}</Card>
+      <Card padding="md">
+        <h2 className="mb-3 flex items-center gap-2 font-semibold text-ws-900"><Activity size={16} />Decisions over time</h2>
+        {activityData.length ? (
+          <div className="h-44">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={activityData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+                <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} allowDecimals={false} />
+                <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} />
+                <Area type="monotone" dataKey="count" stroke="#0d9488" fill="#ccfbf1" strokeWidth={2} />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        ) : <p className="text-sm text-ws-500">No decisions in this date range.</p>}
+      </Card>
       <Card padding="md"><h2 className="mb-4 font-semibold text-ws-900">Impact by team</h2>{impactSWR.isLoading ? <SkeletonBlock height={120} /> : impactByTeam.length ? impactByTeam.map(([team, count]) => <div key={team} className="flex justify-between border-b border-ws-100 py-2 text-sm"><span>{team}</span><span className="font-semibold">{count}</span></div>) : <p className="text-sm text-ws-500">No impact data for the latest processed decision.</p>}</Card>
     </section>
 
     <section className="grid gap-4 lg:grid-cols-2">
-      <Card padding="md"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold text-ws-900">Recent decisions</h2><Link to="/decisions" className="text-xs text-brand-600">All decisions</Link></div><div className="divide-y divide-ws-100">{recentDecisions.slice(0, 8).map((decision) => <div key={decision.decision_id} className="flex items-start justify-between gap-3 py-3"><div className="min-w-0"><p className="truncate text-sm font-medium text-ws-800">{decision.text === 'Confidential decision' ? <Redacted /> : decision.text}</p><p className="mt-1 text-xs text-ws-500">{decision.decision_id} · {decision.program_id} · {decision.timestamp}</p></div><StatusBadge size="sm">{decision.status}</StatusBadge></div>)}</div></Card>
+      <Card padding="md"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold text-ws-900">Recent decisions</h2><Link to="/decisions" className="text-xs text-brand-600">All decisions</Link></div><div className="divide-y divide-ws-100">{recentDecisions.slice(0, 8).map((decision) => <div key={decision.decision_id} className="flex items-start justify-between gap-3 py-3"><div className="min-w-0"><p className="truncate text-sm font-medium text-ws-800">{decision.text === 'Confidential decision' ? <Redacted /> : decision.text}</p><div className="mt-1 flex items-center gap-2 text-xs text-ws-500"><EntityLink kind="decision" id={decision.decision_id} /><span>{decision.program_id} · {decision.timestamp}</span></div></div><StatusBadge size="sm">{decision.status}</StatusBadge></div>)}</div></Card>
       <Card padding="md"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold text-ws-900">Pending actions</h2><Link to="/my-tasks" className="text-xs text-brand-600">My tasks</Link></div>{pending.slice(0, 8).map((item) => <Link key={item.notification_id} to={`/my-tasks?task=${encodeURIComponent(item.notification_id)}`} className="flex justify-between gap-3 border-b border-ws-100 py-3 text-sm hover:bg-ws-50"><span className="min-w-0 truncate">{item.content.redacted ? <Redacted /> : item.content.message ?? `Decision ${item.decision_id}`}</span><StatusBadge size="sm" tone={item.status === 'Blocked' ? 'danger' : 'warning'}>{item.status}</StatusBadge></Link>)}{pending.length === 0 && <p className="text-sm text-ws-500">No pending or blocked actions.</p>}</Card>
     </section>
 

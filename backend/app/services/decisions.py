@@ -129,6 +129,10 @@ def build_detail(conn: sqlite3.Connection, row: dict[str, Any], viewer: Employee
             content=n["content"],
             status=n["status"],
             supersedes_id=n.get("supersedes_id"),
+            created_at=n.get("created_at"),
+            updated_at=n.get("updated_at"),
+            viewed_at=n.get("viewed_at"),
+            viewed_by=n.get("viewed_by"),
         )
         for n in notifs_raw
     ]
@@ -322,3 +326,34 @@ def create_decision(
         )
 
     return get_decision_detail_conn(conn, decision_id, viewer)
+
+
+def delete_decision(conn: sqlite3.Connection, decision_id: str, viewer: Employee) -> dict[str, Any]:
+    """Delete a UI-created decision and its derived impacts/notifications for demo reset."""
+    with tx(conn):
+        row = repo.get_decision(conn, decision_id)
+        if row is None:
+            raise ApiError(404, "not_found", f"Decision {decision_id} not found")
+
+        org = orgcache.get_org(conn)
+        decider_emp = org.employees_by_id.get(row["decider_id"])
+        is_decider = viewer.employee_id == row["decider_id"]
+        is_manager = decider_emp is not None and decider_emp.manager_id == viewer.employee_id
+        if not (is_decider or is_manager):
+            raise ApiError(403, "forbidden", "Only decider or decider manager can delete a decision")
+
+        notif_ids = [
+            r["notification_id"]
+            for r in conn.execute("SELECT notification_id FROM notifications WHERE decision_id = ?", (decision_id,)).fetchall()
+        ]
+        if notif_ids:
+            placeholders = ",".join("?" for _ in notif_ids)
+            conn.execute(f"DELETE FROM action_logs WHERE notification_id IN ({placeholders})", notif_ids)
+        conn.execute("DELETE FROM review_queue WHERE decision_id = ?", (decision_id,))
+        conn.execute("DELETE FROM notifications WHERE decision_id = ?", (decision_id,))
+        conn.execute("DELETE FROM decision_impacts WHERE decision_id = ?", (decision_id,))
+        conn.execute("DELETE FROM decision_excluded WHERE decision_id = ?", (decision_id,))
+        conn.execute("DELETE FROM audit_logs WHERE decision_id = ?", (decision_id,))
+        conn.execute("DELETE FROM decisions WHERE decision_id = ?", (decision_id,))
+
+    return {"ok": True, "deleted": decision_id}

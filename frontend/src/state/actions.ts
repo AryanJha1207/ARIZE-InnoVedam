@@ -89,5 +89,12 @@ export function useRippleActions() {
     return detail
   }, [mutate, refresh])
 
-  return { createDraft, approve, processDecision, reverse, refresh }
+  const removeDecision = useCallback(async (id: string) => {
+    const res = await api.deleteDecision(id)
+    await mutate((key) => Array.isArray(key) && key[0] === endpoints.decisionDetail(id), undefined, { revalidate: false })
+    await refresh()
+    return res
+  }, [mutate, refresh])
+
+  return { createDraft, approve, processDecision, reverse, removeDecision, refresh }
 }

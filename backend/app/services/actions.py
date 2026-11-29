@@ -186,6 +186,10 @@ def transition(
         content=updated["content"],
         status=updated["status"],
         supersedes_id=updated.get("supersedes_id"),
+        created_at=updated.get("created_at"),
+        updated_at=updated.get("updated_at"),
+        viewed_at=updated.get("viewed_at"),
+        viewed_by=updated.get("viewed_by"),
     )
     org = orgcache.get_org(conn)
     decision = repo.get_decision(conn, model.decision_id)
@@ -288,6 +292,10 @@ def resolve(
         content=updated["content"],
         status=updated["status"],
         supersedes_id=updated.get("supersedes_id"),
+        created_at=updated.get("created_at"),
+        updated_at=updated.get("updated_at"),
+        viewed_at=updated.get("viewed_at"),
+        viewed_by=updated.get("viewed_by"),
     )
     org = orgcache.get_org(conn)
     decision = repo.get_decision(conn, model.decision_id)
@@ -322,6 +330,10 @@ def list_notifications(
             content=n["content"],
             status=n["status"],
             supersedes_id=n.get("supersedes_id"),
+            created_at=n.get("created_at"),
+            updated_at=n.get("updated_at"),
+            viewed_at=n.get("viewed_at"),
+            viewed_by=n.get("viewed_by"),
         )
         for n in raw
     ]
@@ -349,3 +361,60 @@ def list_notifications(
         res.extend(filtered)
 
     return res
+
+
+def mark_viewed(
+    conn: sqlite3.Connection,
+    notification_id: str,
+    viewer: Employee,
+) -> Notification:
+    """Record first-viewed timestamp and viewer for a notification without changing status."""
+    with tx(conn):
+        notif_row = repo.get_notification(conn, notification_id)
+        if notif_row is None:
+            raise ApiError(404, "not_found", f"Notification {notification_id} not found")
+
+        if viewer.employee_id != notif_row["recipient_id"]:
+            raise ApiError(
+                403,
+                "forbidden",
+                "Only the notification recipient can mark it viewed",
+            )
+
+        if not notif_row.get("viewed_at"):
+            viewed_ts = repo.now_iso()
+            repo.update_notification(
+                conn,
+                notification_id,
+                viewed_at=viewed_ts,
+                viewed_by=viewer.employee_id,
+            )
+            repo.append_audit(
+                conn,
+                notif_row["decision_id"],
+                "viewed",
+                viewer.employee_id,
+                {"notification": notification_id, "viewed_at": viewed_ts},
+            )
+
+    updated = repo.get_notification(conn, notification_id)
+    assert updated is not None
+    model = Notification(
+        notification_id=updated["notification_id"],
+        idempotency_key=updated["idempotency_key"],
+        decision_id=updated["decision_id"],
+        recipient_id=updated["recipient_id"],
+        kind=updated["kind"],
+        work_ids=updated["work_ids"],
+        redacted=bool(updated.get("content", {}).get("redacted", False)),
+        content=updated["content"],
+        status=updated["status"],
+        supersedes_id=updated.get("supersedes_id"),
+        created_at=updated.get("created_at"),
+        updated_at=updated.get("updated_at"),
+        viewed_at=updated.get("viewed_at"),
+        viewed_by=updated.get("viewed_by"),
+    )
+    org = orgcache.get_org(conn)
+    decision = repo.get_decision(conn, model.decision_id)
+    return visibility.restrict_notification(model, viewer, org, visibility.effective_visibility_for_viewer(decision, viewer, org)) if decision else model
