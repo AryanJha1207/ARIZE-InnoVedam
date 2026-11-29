@@ -1,0 +1,108 @@
+{
+  "status": 200,
+  "body": {
+    "program_id": "P001",
+    "nodes": [
+      {
+        "id": "W001",
+        "label": "W001: Scope",
+        "status": "Open",
+        "owner_id": "E003",
+        "team": "Product",
+        "visibility": "Internal",
+        "impact_kind": null
+      },
+      {
+        "id": "W002",
+        "label": "W002: Build",
+        "status": "Open",
+        "owner_id": "E006",
+        "team": "Engineering",
+        "visibility": "Internal",
+        "impact_kind": null
+      },
+      {
+        "id": "W003",
+        "label": "W003: QA",
+        "status": "Open",
+        "owner_id": "E006",
+        "team": "Engineering",
+        "visibility": "Internal",
+        "impact_kind": null
+      },
+      {
+        "id": "W004",
+        "label": "W004: Launch assets",
+        "status": "Open",
+        "owner_id": "E012",
+        "team": "Marketing",
+        "visibility": "Internal",
+        "impact_kind": null
+      },
+      {
+        "id": "W005",
+        "label": "W005: Sales enablement",
+        "status": "Open",
+        "owner_id": "E014",
+        "team": "Sales",
+        "visibility": "Internal",
+        "impact_kind": null
+      },
+      {
+        "id": "W006",
+        "label": "W006: Support training",
+        "status": "Open",
+        "owner_id": "E017",
+        "team": "Support",
+        "visibility": "Internal",
+        "impact_kind": null
+      },
+      {
+        "id": "W009",
+        "label": "W009: Delivery",
+        "status": "Open",
+        "owner_id": "E026",
+        "team": "Operations",
+        "visibility": "Internal",
+        "impact_kind": null
+      }
+    ],
+    "edges": [
+      {
+        "source": "W001",
+        "target": "W002",
+        "relationship": "requires"
+      },
+      {
+        "source": "W001",
+        "target": "W004",
+        "relationship": "requires"
+      },
+      {
+        "source": "W002",
+        "target": "W003",
+        "relationship": "requires"
+      },
+      {
+        "source": "W002",
+        "target": "W006",
+        "relationship": "requires"
+      },
+      {
+        "source": "W003",
+        "target": "W009",
+        "relationship": "requires"
+      },
+      {
+        "source": "W004",
+        "target": "W005",
+        "relationship": "requires"
+      },
+      {
+        "source": "W004",
+        "target": "W006",
+        "relationship": "requires"
+      }
+    ]
+  }
+}

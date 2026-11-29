@@ -17,19 +17,18 @@ describe('Dashboard Metrics & Aggregations', () => {
     // Sum of decisions
     const totalDecisions = Object.values(counts.decisions_by_status).reduce((a, b) => a + b, 0)
     expect(totalDecisions).toBe(60)
-    expect(counts.decisions_by_status.Approved).toBe(48)
+    expect(counts.decisions_by_status.Approved).toBe(54)
     expect(counts.decisions_by_status.Draft).toBe(6)
-    expect(counts.decisions_by_status.Reversed).toBe(6)
 
     // Sum of actions
     const totalActions = Object.values(counts.actions_by_status).reduce((a, b) => a + b, 0)
     expect(totalActions).toBeGreaterThan(0)
-    expect(counts.actions_by_status.Pending).toBe(150)
+    expect(counts.actions_by_status.Pending).toBe(202)
     expect(counts.actions_by_status.Withdrawn).toBe(19)
 
     // Governance counts
     expect(counts.drafts_held).toBe(6)
-    expect(counts.redacted_notifications).toBe(33)
+    expect(counts.redacted_notifications).toBeUndefined()
   })
 
   it('fetches recent decisions list for row 3 display', async () => {

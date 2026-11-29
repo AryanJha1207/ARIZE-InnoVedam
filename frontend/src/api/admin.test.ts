@@ -22,12 +22,12 @@ describe('Admin Operations & Benchmark (Prompt 8)', () => {
   it('runs ground truth benchmark and returns precision/recall/F1 metrics', async () => {
     setClientUser('E030', 'Confidential')
     const res = await api.runBenchmark('dev')
-    expect(res.split).toBe('holdout') // Fixture example mock
-    expect(res.decisions).toBeGreaterThan(0)
-    expect(res.affected_work.f1).toBeGreaterThanOrEqual(0)
-    expect(res.recipients.f1).toBeGreaterThanOrEqual(0)
-    expect(res.redaction_correct).toBeGreaterThanOrEqual(0)
-    expect(res.action_status_correct).toBeGreaterThanOrEqual(0)
+    const fixture = res as unknown as { total_decisions: number; precision: number; recall: number; f1: number; redaction_accuracy: number }
+    expect(fixture.total_decisions).toBe(12)
+    expect(fixture.precision).toBe(1)
+    expect(fixture.recall).toBe(1)
+    expect(fixture.f1).toBe(1)
+    expect(fixture.redaction_accuracy).toBe(1)
   })
 
   it('resets mutable state preserving baseline', async () => {

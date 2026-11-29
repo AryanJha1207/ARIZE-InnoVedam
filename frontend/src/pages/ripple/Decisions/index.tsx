@@ -1,408 +1,902 @@
-import React, { useState, useMemo, useEffect } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { api, ApiError } from '@/api/client'
+import { useDecisions, useDecision, usePreview, useAudit, useAcknowledgements, useExplain, useOrgSummary, useProgramGraph } from '@/state/hooks'
+import { useRippleActions, decisionActions, explainError } from '@/state/actions'
+import { useSession } from '@/state/user'
 import { useRippleToast } from '@/context/toast'
-import { useRippleStore } from '@/context/rippleStore'
-import { useRippleSettings } from '@/context/settings'
-import {
-  DECISION_OWNERS,
-  type DecisionRecord,
-  type DecisionStatus,
-  type DecisionPriority,
-} from './data'
-import {
-  exportDecisionsCSV,
-  generateNextDecisionId,
-  canEditDraft,
-  canSubmitForApproval,
-  canApproveOrReject,
-  canReverseDecision,
-} from './utils'
-import { DecisionsHeader } from './components/DecisionsHeader'
-import { SummaryCards } from './components/SummaryCards'
-import { DecisionsFilters, type FilterState } from './components/DecisionsFilters'
-import { DecisionsTable, type DecisionSortKey } from './components/DecisionsTable'
-import { DecisionFormDrawer, type DecisionFormValues } from './components/DecisionFormDrawer'
-import { DecisionDetailDrawer } from './components/DecisionDetailDrawer'
+import { Button } from '@/components/ui/Button'
+import { Drawer } from '@/components/ui/Drawer'
+import { Tabs } from '@/components/ui/Tabs'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { StatusBadge, ClearanceBadge, Redacted } from '@/components/ui'
+import type { DecisionSummary, DecisionType, Visibility, InterpretResult, ImpactItem, AuditEvent } from '@/types'
 
-const PRIORITY_RANK: Record<DecisionPriority, number> = {
-  critical: 4,
-  high: 3,
-  medium: 2,
-  low: 1,
+const selectClass = 'h-9 rounded-lg border border-ws-200 bg-white px-3 text-sm text-ws-800 focus:outline-none focus:ring-2 focus:ring-brand-500'
+const inputClass = 'h-9 rounded-lg border border-ws-200 bg-white px-3 text-sm text-ws-800 focus:outline-none focus:ring-2 focus:ring-brand-500'
+const types: DecisionType[] = ['Budget revision', 'Reschedule', 'Cancel', 'Suspend', 'Scope change', 'Reverse', 'Other']
+const templates = [
+  'Suspend: Security review for program 08; move milestone by 5 working days.',
+  'Reschedule: move the launch milestone for program 03 by 2 weeks.',
+  'Budget revision: Build for program 01; apply revised operational instruction.',
+]
+
+function downloadCsv(rows: DecisionSummary[]) {
+  const quote = (value: unknown) => `"${String(value ?? '').split('"').join('""')}"`
+  const data = [
+    ['Decision', 'Type', 'Program', 'Status', 'Visibility', 'Decider', 'Timestamp', 'Processed', 'Text'],
+    ...rows.map((row) => [
+      row.decision_id,
+      row.decision_type,
+      row.program_id,
+      row.status,
+      row.visibility,
+      row.decider_id === 'REDACTED' ? 'REDACTED' : row.decider_id,
+      row.timestamp,
+      row.processed ? 'Yes' : 'No',
+      row.text === 'Confidential decision' ? 'REDACTED' : row.text,
+    ]),
+  ]
+  const blob = new Blob([data.map((line) => line.map(quote).join(',')).join('\n')], { type: 'text/csv' })
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(blob)
+  link.download = 'decisions.csv'
+  link.click()
+  URL.revokeObjectURL(link.href)
 }
-
-const DEFAULT_FILTERS: FilterState = {
-  search: '',
-  status: 'all',
-  priority: 'all',
-  category: 'all',
-  dateRange: 'all',
-}
-
-type PendingConfirm =
-  | { type: 'submit'; decision: DecisionRecord }
-  | { type: 'approve'; decision: DecisionRecord }
-  | { type: 'reject'; decision: DecisionRecord }
-  | { type: 'reverse'; decision: DecisionRecord }
-
-const PAGE_SIZE = 6
 
 const Decisions: React.FC = () => {
-  const navigate = useNavigate()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const toast = useRippleToast()
-  const { decisions, createDecision, updateDecision, transitionDecisionStatus: storeTransitionStatus } = useRippleStore()
-  const { settings } = useRippleSettings()
-  const currentUser = settings.profile
-
-  const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS)
-  const [sortKey, setSortKey] = useState<DecisionSortKey>('createdDate')
-  const [sortAsc, setSortAsc] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const { data: decisions = [], error, isLoading } = useDecisions()
+  const { data: org } = useOrgSummary()
+  const [query, setQuery] = useState('')
+  const [status, setStatus] = useState('all')
+  const [program, setProgram] = useState('all')
+  const [visibility, setVisibility] = useState('all')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
   const [page, setPage] = useState(1)
+  const [drawerId, setDrawerId] = useState<string | null>(null)
+  const [composerOpen, setComposerOpen] = useState(false)
+  const navigate = useNavigate()
 
-  const [formOpen, setFormOpen] = useState(false)
-  const [editingDecision, setEditingDecision] = useState<DecisionRecord | null>(null)
-  const [detailId, setDetailId] = useState<string | null>(null)
-  const [confirmState, setConfirmState] = useState<PendingConfirm | null>(null)
-
-  // Open Create Decision drawer or specific Decision Detail via query params
   useEffect(() => {
-    const createFlag = searchParams.get('create')
-    const decisionParam = searchParams.get('decision')
-    if (createFlag === '1') {
-      setEditingDecision(null)
-      setFormOpen(true)
-      const next = new URLSearchParams(searchParams)
+    if (params.get('create') === '1') {
+      setComposerOpen(true)
+      const next = new URLSearchParams(params)
       next.delete('create')
-      setSearchParams(next, { replace: true })
-    } else if (decisionParam) {
-      setDetailId(decisionParam)
-      const next = new URLSearchParams(searchParams)
+      setParams(next, { replace: true })
+    }
+    const decisionId = params.get('decision')
+    if (decisionId) {
+      setDrawerId(decisionId)
+      const next = new URLSearchParams(params)
       next.delete('decision')
-      setSearchParams(next, { replace: true })
+      setParams(next, { replace: true })
     }
-  }, [searchParams, setSearchParams])
+  }, [params, setParams])
 
-  const selectedDetail = useMemo(
-    () => decisions.find((d) => d.id === detailId) ?? null,
-    [decisions, detailId]
-  )
+  const filtered = useMemo(() => decisions.filter((row) => {
+    const q = query.trim().toLowerCase()
+    if (q && ![row.decision_id, row.program_id, row.decision_type, row.text === 'Confidential decision' ? '' : row.text].some((value) => value.toLowerCase().includes(q))) return false
+    if (status !== 'all' && row.status !== status) return false
+    if (program !== 'all' && row.program_id !== program) return false
+    if (visibility !== 'all' && row.visibility !== visibility) return false
+    if (from && row.timestamp.slice(0, 10) < from) return false
+    if (to && row.timestamp.slice(0, 10) > to) return false
+    return true
+  }).sort((a, b) => b.timestamp.localeCompare(a.timestamp)), [decisions, query, status, program, visibility, from, to])
 
-  // Filter + Sort
-  const filteredDecisions = useMemo(() => {
-    const q = filters.search.trim().toLowerCase()
-    const now = Date.now()
-    const dayMs = 86400000
-
-    const filtered = decisions.filter((d) => {
-      if (q) {
-        const match =
-          d.title.toLowerCase().includes(q) ||
-          d.id.toLowerCase().includes(q) ||
-          d.owner.toLowerCase().includes(q)
-        if (!match) return false
-      }
-      if (filters.status !== 'all' && d.status !== filters.status) return false
-      if (filters.priority !== 'all' && d.priority !== filters.priority) return false
-      if (filters.category !== 'all' && d.category !== filters.category) return false
-      if (filters.dateRange !== 'all') {
-        const days = filters.dateRange === '7d' ? 7 : filters.dateRange === '14d' ? 14 : 30
-        const createdTime = new Date(d.createdDate).getTime()
-        if (now - createdTime > days * dayMs) return false
-      }
-      return true
-    })
-
-    return [...filtered].sort((a, b) => {
-      let cmp = 0
-      if (sortKey === 'title') cmp = a.title.localeCompare(b.title)
-      else if (sortKey === 'priority')
-        cmp = PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]
-      else if (sortKey === 'effectiveDate')
-        cmp = a.effectiveDate.localeCompare(b.effectiveDate)
-      else cmp = a.createdDate.localeCompare(b.createdDate)
-
-      return sortAsc ? cmp : -cmp
-    })
-  }, [decisions, filters, sortKey, sortAsc])
-
-  // Reset to page 1 when filters change
-  useEffect(() => {
-    setPage(1)
-  }, [filters])
-
-  const pagedDecisions = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE
-    return filteredDecisions.slice(start, start + PAGE_SIZE)
-  }, [filteredDecisions, page])
-
-  const handleSort = (key: DecisionSortKey) => {
-    if (key === sortKey) setSortAsc((v) => !v)
-    else {
-      setSortKey(key)
-      setSortAsc(false)
-    }
-  }
-
-  const handleOpenCreate = () => {
-    setEditingDecision(null)
-    setFormOpen(true)
-  }
-
-  const handleOpenEditDraft = (d: DecisionRecord) => {
-    if (!canEditDraft(d.status)) {
-      toast.warning('Cannot edit', 'Only draft decisions can be edited.')
-      return
-    }
-    setEditingDecision(d)
-    setFormOpen(true)
-  }
-
-  const saveFormRecord = (values: DecisionFormValues, targetStatus: 'draft' | 'pending_approval') => {
-    const ownerObj = DECISION_OWNERS.find((o) => o.name === values.owner)
-    const ownerRole = ownerObj?.role ?? 'Decision Owner'
-    const now = new Date()
-    const nowIso = now.toISOString()
-    const todayDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-    const estimatedStakeholders = Math.max(12, values.affectedTeams.length * 18)
-
-    if (editingDecision) {
-      const nextTimeline = [
-        ...editingDecision.timeline,
-        {
-          id: `tl-${Date.now()}`,
-          action:
-            targetStatus === 'pending_approval'
-              ? 'Draft updated & submitted for approval'
-              : 'Draft updated',
-          actor: currentUser.name,
-          actorRole: currentUser.jobTitle || currentUser.role,
-          timestamp: nowIso,
-          statusAfter: targetStatus,
-        },
-      ]
-      updateDecision({
-        ...editingDecision,
-        ...values,
-        ownerRole,
-        status: targetStatus,
-        stakeholderCount: estimatedStakeholders,
-        timeline: nextTimeline,
-      })
-      toast.success(
-        targetStatus === 'pending_approval' ? 'Submitted for approval' : 'Draft updated',
-        `${editingDecision.id} · ${values.title}`
-      )
-    } else {
-      const newId = generateNextDecisionId(decisions)
-      const newRecord: DecisionRecord = {
-        id: newId,
-        ...values,
-        ownerRole,
-        createdDate: todayDate,
-        status: targetStatus,
-        stakeholderCount: estimatedStakeholders,
-        timeline: [
-          {
-            id: `tl-${Date.now()}`,
-            action:
-              targetStatus === 'pending_approval'
-                ? 'Decision created & submitted for approval'
-                : 'Decision created as draft',
-            actor: currentUser.name,
-            actorRole: currentUser.jobTitle || currentUser.role,
-            timestamp: nowIso,
-            statusAfter: targetStatus,
-          },
-        ],
-      }
-      createDecision(newRecord)
-      toast.success(
-        targetStatus === 'pending_approval' ? 'Submitted for approval' : 'Draft created',
-        `${newId} · ${values.title}`
-      )
-    }
-
-    setFormOpen(false)
-    setEditingDecision(null)
-  }
-
-  const transitionDecisionStatus = (
-    decision: DecisionRecord,
-    nextStatus: DecisionStatus,
-    _actionLabel: string,
-    note?: string
-  ) => {
-    storeTransitionStatus(decision.id, nextStatus, currentUser.name, currentUser.jobTitle || currentUser.role, note)
-  }
-
-  const requestConfirm = (type: PendingConfirm['type'], decision: DecisionRecord) => {
-    if (type === 'submit' && !canSubmitForApproval(decision.status)) return
-    if ((type === 'approve' || type === 'reject') && !canApproveOrReject(decision.status)) return
-    if (type === 'reverse' && !canReverseDecision(decision.status)) return
-    setConfirmState({ type, decision })
-  }
-
-  const handleConfirmAction = () => {
-    if (!confirmState) return
-    const { type, decision } = confirmState
-
-    if (type === 'submit') {
-      transitionDecisionStatus(decision, 'pending_approval', 'Submitted for approval')
-      toast.info('Submitted for approval', `${decision.id} is now pending executive review.`)
-    } else if (type === 'approve') {
-      transitionDecisionStatus(
-        decision,
-        'approved',
-        'Approved for organisational rollout',
-        'Downstream notifications and stakeholder tasks activated (demo).'
-      )
-      toast.success('Decision approved', `${decision.id} is now active.`)
-    } else if (type === 'reject') {
-      transitionDecisionStatus(
-        decision,
-        'rejected',
-        'Decision rejected',
-        'Returned without propagation.'
-      )
-      toast.warning('Decision rejected', `${decision.id} has been marked as rejected.`)
-    } else if (type === 'reverse') {
-      transitionDecisionStatus(
-        decision,
-        'reversed',
-        'Approved decision reversed',
-        'Rollback initiated and affected teams notified (demo).'
-      )
-      toast.error('Decision reversed', `${decision.id} has been reversed.`)
-    }
-
-    setConfirmState(null)
-  }
-
-  const handleExport = () => {
-    exportDecisionsCSV(filteredDecisions)
-    toast.success(
-      'Decisions exported',
-      `Exported ${filteredDecisions.length} records to ripple_decisions_export.csv.`
-    )
-  }
-
-  const handleOpenImpact = (d: DecisionRecord) => {
-    navigate(`/impact-explorer?decision=${encodeURIComponent(d.id)}`)
-  }
-
-  const confirmConfig = useMemo(() => {
-    if (!confirmState) return null
-    const { type, decision } = confirmState
-    if (type === 'submit') {
-      return {
-        title: 'Submit for Approval?',
-        message: `Submit "${decision.title}" (${decision.id}) for executive review? Once submitted, draft editing is locked.`,
-        confirmLabel: 'Submit for Approval',
-        danger: false,
-      }
-    }
-    if (type === 'approve') {
-      return {
-        title: 'Approve Decision?',
-        message: `Approve "${decision.title}" (${decision.id})? This marks the decision as active across ${decision.affectedTeams.length} affected ${decision.affectedTeams.length === 1 ? 'team' : 'teams'}.`,
-        confirmLabel: 'Approve Decision',
-        danger: false,
-      }
-    }
-    if (type === 'reject') {
-      return {
-        title: 'Reject Decision?',
-        message: `Reject "${decision.title}" (${decision.id})? The decision will be marked as rejected and will not take effect.`,
-        confirmLabel: 'Reject Decision',
-        danger: true,
-      }
-    }
-    return {
-      title: 'Reverse Approved Decision?',
-      message: `Are you sure you want to reverse "${decision.title}" (${decision.id})? This will mark the decision as reversed and trigger simulated rollback notifications.`,
-      confirmLabel: 'Reverse Decision',
-      danger: true,
-    }
-  }, [confirmState])
+  const pages = Math.max(1, Math.ceil(filtered.length / 10))
+  const visibleRows = filtered.slice((page - 1) * 10, page * 10)
+  const statuses = ['Draft', 'Approved', 'Reversed']
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6">
-      <DecisionsHeader
-        onCreateDecision={handleOpenCreate}
-        onExport={handleExport}
-        exportDisabled={filteredDecisions.length === 0}
-      />
+    <div className="mx-auto max-w-[1440px] space-y-5 px-4 py-6 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold text-ws-900">Decisions</h1>
+          <p className="mt-1 text-sm text-ws-500">Create drafts, preview downstream effects, and review the decision record.</p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="secondary" onClick={() => downloadCsv(filtered)}>Export visible rows</Button>
+          <Button onClick={() => setComposerOpen(true)}>Create decision</Button>
+        </div>
+      </div>
 
-      <SummaryCards
-        decisions={decisions}
-        activeStatusFilter={filters.status}
-        onSelectStatus={(status) => setFilters((f) => ({ ...f, status }))}
-      />
+      <div className="grid gap-3 sm:grid-cols-3">
+        {statuses.map((item) => (
+          <div key={item} className="rounded-xl border border-ws-200 bg-white p-4">
+            <p className="text-xs uppercase tracking-wide text-ws-500">{item}</p>
+            <p className="mt-1 text-2xl font-semibold text-ws-900">{decisions.filter((d) => d.status === item).length}</p>
+          </div>
+        ))}
+      </div>
 
-      <DecisionsFilters
-        filters={filters}
-        onChange={setFilters}
-        onClear={() => setFilters(DEFAULT_FILTERS)}
-        totalFiltered={filteredDecisions.length}
-        totalCount={decisions.length}
-      />
+      <section className="space-y-4 rounded-xl border border-ws-200 bg-white p-4">
+        <div className="flex flex-wrap gap-2">
+          <input
+            aria-label="Search decisions"
+            className={`${inputClass} min-w-56 flex-1`}
+            placeholder="Search visible decision text"
+            value={query}
+            onChange={(e) => { setQuery(e.target.value); setPage(1) }}
+          />
+          <select aria-label="Status" className={selectClass} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}>
+            <option value="all">All statuses</option>
+            {statuses.map((s) => <option key={s}>{s}</option>)}
+          </select>
+          <select aria-label="Program" className={selectClass} value={program} onChange={(e) => { setProgram(e.target.value); setPage(1) }}>
+            <option value="all">All programs</option>
+            {(org?.programs ?? []).map((p) => <option key={p.program_id}>{p.program_id}</option>)}
+          </select>
+          <select aria-label="Visibility" className={selectClass} value={visibility} onChange={(e) => { setVisibility(e.target.value); setPage(1) }}>
+            <option value="all">All visibility</option>
+            <option>Internal</option>
+            <option>Confidential</option>
+          </select>
+          <input aria-label="From date" className={inputClass} type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <input aria-label="To date" className={inputClass} type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+        </div>
 
-      <DecisionsTable
-        decisions={pagedDecisions}
-        sortKey={sortKey}
-        sortAsc={sortAsc}
-        onSort={handleSort}
-        page={page}
-        pageSize={PAGE_SIZE}
-        totalCount={filteredDecisions.length}
-        onPageChange={setPage}
-        onView={(d) => setDetailId(d.id)}
-        onEditDraft={handleOpenEditDraft}
-        onSubmitForApproval={(d) => requestConfirm('submit', d)}
-        onApprove={(d) => requestConfirm('approve', d)}
-        onReject={(d) => requestConfirm('reject', d)}
-        onReverse={(d) => requestConfirm('reverse', d)}
-        onOpenImpact={handleOpenImpact}
-        onClearFilters={() => setFilters(DEFAULT_FILTERS)}
-        onCreateDecision={handleOpenCreate}
-      />
+        {error && <p role="alert" className="text-sm text-danger-700">{error.message}</p>}
 
-      <DecisionFormDrawer
-        open={formOpen}
-        editingDecision={editingDecision}
-        onClose={() => {
-          setFormOpen(false)
-          setEditingDecision(null)
+        {isLoading ? (
+          <p className="py-10 text-center text-sm text-ws-500">Loading decisions…</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[900px] text-left text-sm">
+              <thead className="border-b border-ws-200 text-xs uppercase text-ws-500">
+                <tr>
+                  {['Decision', 'Type', 'Program', 'Status', 'Visibility', 'Decider', 'Timestamp', 'Processed'].map((label) => (
+                    <th key={label} className="px-3 py-3">{label}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-ws-100">
+                {visibleRows.map((row) => (
+                  <tr key={row.decision_id} className="hover:bg-ws-50">
+                    <td className="max-w-xs px-3 py-3">
+                      <button className="font-medium text-brand-700 hover:underline" onClick={() => setDrawerId(row.decision_id)}>
+                        {row.decision_id}
+                      </button>
+                      <p className="truncate text-xs text-ws-500">
+                        {row.text === 'Confidential decision' ? <Redacted /> : row.text}
+                      </p>
+                    </td>
+                    <td className="px-3 py-3">{row.decision_type}</td>
+                    <td className="px-3 py-3">{row.program_id}</td>
+                    <td className="px-3 py-3"><StatusBadge>{row.status}</StatusBadge></td>
+                    <td className="px-3 py-3"><ClearanceBadge clearance={row.visibility} /></td>
+                    <td className="px-3 py-3">{row.decider_id === 'REDACTED' ? <Redacted /> : row.decider_id}</td>
+                    <td className="px-3 py-3 whitespace-nowrap">{row.timestamp}</td>
+                    <td className="px-3 py-3">{row.processed ? 'Yes' : 'No'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {visibleRows.length === 0 && <p className="py-10 text-center text-sm text-ws-500">No decisions match these filters.</p>}
+          </div>
+        )}
+
+        <div className="flex items-center justify-between text-sm text-ws-500">
+          <span>{filtered.length} visible decisions</span>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => setPage((n) => n - 1)}>Previous</Button>
+            <span>Page {page} of {pages}</span>
+            <Button size="sm" variant="secondary" disabled={page >= pages} onClick={() => setPage((n) => n + 1)}>Next</Button>
+          </div>
+        </div>
+      </section>
+
+      <DecisionComposer
+        open={composerOpen}
+        onClose={() => setComposerOpen(false)}
+        onCreated={(id) => {
+          setComposerOpen(false)
+          setDrawerId(id)
         }}
-        onSaveDraft={(vals) => saveFormRecord(vals, 'draft')}
-        onSubmitForApproval={(vals) => saveFormRecord(vals, 'pending_approval')}
       />
 
-      <DecisionDetailDrawer
-        decision={selectedDetail}
-        onClose={() => setDetailId(null)}
-        onEditDraft={handleOpenEditDraft}
-        onSubmitForApproval={(d) => requestConfirm('submit', d)}
-        onApprove={(d) => requestConfirm('approve', d)}
-        onReject={(d) => requestConfirm('reject', d)}
-        onReverse={(d) => requestConfirm('reverse', d)}
-        onOpenImpact={handleOpenImpact}
+      <DecisionWorkflowDrawer
+        id={drawerId}
+        onClose={() => setDrawerId(null)}
+        onNavigate={(id) => {
+          setDrawerId(id)
+          navigate(`/decisions?decision=${encodeURIComponent(id)}`)
+        }}
       />
-
-      {confirmState && confirmConfig && (
-        <ConfirmDialog
-          open={true}
-          onClose={() => setConfirmState(null)}
-          onConfirm={handleConfirmAction}
-          title={confirmConfig.title}
-          message={confirmConfig.message}
-          confirmLabel={confirmConfig.confirmLabel}
-          danger={confirmConfig.danger}
-        />
-      )}
     </div>
+  )
+}
+
+const DecisionComposer: React.FC<{ open: boolean; onClose: () => void; onCreated: (id: string) => void }> = ({ open, onClose, onCreated }) => {
+  const [text, setText] = useState('')
+  const [visibility, setVisibility] = useState<Visibility>('Internal')
+  const [reverses, setReverses] = useState('')
+  const [interpretation, setInterpretation] = useState<InterpretResult | null>(null)
+  const [program, setProgram] = useState('')
+  const [root, setRoot] = useState('')
+  const [type, setType] = useState<DecisionType | ''>('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const { data: decisions = [] } = useDecisions({ status: 'Approved' })
+  const { data: org } = useOrgSummary()
+  const { data: graph } = useProgramGraph(program || null)
+  const { createDraft } = useRippleActions()
+  const toast = useRippleToast()
+
+  useEffect(() => {
+    if (open) {
+      setInterpretation(null)
+      setMessage('')
+      setText('')
+      setReverses('')
+      setProgram('')
+      setRoot('')
+      setType('')
+    }
+  }, [open])
+
+  // Debounce interpret after 600ms of typing
+  useEffect(() => {
+    if (!text.trim() || !open) return
+    const timer = setTimeout(() => {
+      void runInterpret()
+    }, 600)
+    return () => clearTimeout(timer)
+  }, [text, visibility, open])
+
+  const runInterpret = async () => {
+    if (!text.trim()) return
+    setBusy(true)
+    setMessage('')
+    try {
+      const result = await api.interpret({ text, visibility })
+      setInterpretation(result)
+      if (result.interpretation.program_id) setProgram(result.interpretation.program_id)
+      if (result.interpretation.root_work_id) setRoot(result.interpretation.root_work_id)
+      if (result.interpretation.decision_type) setType(result.interpretation.decision_type)
+      if (result.interpretation.reverses_id) setReverses(result.interpretation.reverses_id)
+    } catch (e) {
+      setMessage(explainError(e instanceof ApiError ? e : new Error(String(e))))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const missing = new Set(interpretation?.interpretation.missing ?? [])
+  const canSave = text.trim().length > 0 &&
+    Boolean(interpretation) &&
+    (!missing.has('program_id') || Boolean(program)) &&
+    (!missing.has('root_work_id') || Boolean(root)) &&
+    (!missing.has('decision_type') || Boolean(type))
+
+  const save = async () => {
+    if (!canSave) return
+    setBusy(true)
+    setMessage('')
+    try {
+      const detail = await createDraft({
+        text,
+        visibility,
+        program_id: program || undefined,
+        root_work_id: root || undefined,
+        decision_type: type || undefined,
+        reverses_id: reverses || undefined,
+      })
+      toast.success('Draft saved', 'Nothing is analyzed or sent until it is approved.')
+      onCreated(detail.decision.decision_id)
+    } catch (e) {
+      setMessage(explainError(e instanceof ApiError ? e : new Error(String(e))))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Drawer
+      open={open}
+      onClose={onClose}
+      title="Create a decision draft"
+      subtitle="Describe in plain English, review interpretation, resolve missing fields, then save."
+      width="max-w-xl"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="secondary" onClick={runInterpret} disabled={!text.trim() || busy} loading={busy}>Interpret</Button>
+          <Button onClick={save} disabled={!canSave || busy} loading={busy}>Save as Draft</Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <div>
+          <label className="block text-sm font-medium text-ws-800">
+            Decision text
+            <textarea
+              rows={4}
+              className="mt-1 w-full rounded-lg border border-ws-200 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              value={text}
+              onChange={(e) => { setText(e.target.value); setInterpretation(null) }}
+              placeholder="Describe the proposed decision in plain English (e.g. 'Suspend: Security review for program 08; move milestone by 5 working days.')"
+            />
+          </label>
+        </div>
+
+        <div>
+          <p className="text-xs font-medium text-ws-500 mb-1.5">Quick template fills</p>
+          <div className="flex flex-wrap gap-1.5">
+            {templates.map((template) => (
+              <button
+                key={template}
+                type="button"
+                className="rounded-lg border border-ws-200 bg-ws-50 px-2.5 py-1 text-xs text-ws-700 hover:bg-ws-100 hover:text-ws-900 transition-colors text-left"
+                onClick={() => setText(template)}
+              >
+                {template.slice(0, 38)}…
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 pt-2 border-t border-ws-100">
+          <div>
+            <label className="block text-xs font-medium text-ws-600 mb-1">Visibility</label>
+            <select className={`${selectClass} w-full`} value={visibility} onChange={(e) => setVisibility(e.target.value as Visibility)}>
+              <option value="Internal">Internal</option>
+              <option value="Confidential">Confidential</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-ws-600 mb-1">This reverses (optional)</label>
+            <select className={`${selectClass} w-full`} value={reverses} onChange={(e) => setReverses(e.target.value)}>
+              <option value="">None</option>
+              {decisions.filter((d) => d.processed && d.status === 'Approved').map((d) => (
+                <option key={d.decision_id} value={d.decision_id}>
+                  {d.decision_id} · {d.decision_type} ({d.program_id})
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {interpretation && (
+          <div className="space-y-3 rounded-lg border border-ws-200 bg-ws-50 p-4">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold uppercase tracking-wide text-ws-600">
+                AI Interpretation · <span className="text-brand-700 capitalize">{interpretation.interpretation.source ?? 'server'}</span>
+              </p>
+              <span className="rounded-full bg-brand-100 px-2 py-0.5 text-xs font-medium text-brand-700">
+                Confidence: {Math.round(interpretation.interpretation.confidence * 100)}%
+              </span>
+            </div>
+
+            <div className="flex flex-wrap gap-2 text-xs">
+              {interpretation.interpretation.decision_type && (
+                <span className="rounded bg-white px-2 py-1 border border-ws-200 text-ws-700">
+                  Type: <strong>{interpretation.interpretation.decision_type}</strong>
+                </span>
+              )}
+              {interpretation.interpretation.program_id && (
+                <span className="rounded bg-white px-2 py-1 border border-ws-200 text-ws-700">
+                  Program: <strong>{interpretation.interpretation.program_id}</strong>
+                </span>
+              )}
+              {interpretation.interpretation.root_work_id && (
+                <span className="rounded bg-white px-2 py-1 border border-ws-200 text-ws-700">
+                  Root: <strong>{interpretation.interpretation.root_work_id}</strong>
+                </span>
+              )}
+            </div>
+
+            {interpretation.status === 'needs_clarification' && (
+              <div className="space-y-3 pt-2 border-t border-ws-200">
+                <p className="text-xs font-medium text-warning-700">
+                  {interpretation.questions.join(' ') || `Please resolve missing fields: ${interpretation.interpretation.missing.join(', ')}`}
+                </p>
+
+                {(missing.has('program_id') || !program) && (
+                  <div>
+                    <label className="block text-xs font-medium text-ws-600 mb-1">Target Program</label>
+                    <select className={`${selectClass} w-full`} value={program} onChange={(e) => { setProgram(e.target.value); setRoot('') }}>
+                      <option value="">Choose program…</option>
+                      {(org?.programs ?? []).map((p) => <option key={p.program_id} value={p.program_id}>{p.program_id}</option>)}
+                    </select>
+                  </div>
+                )}
+
+                {(missing.has('root_work_id') || !root) && (
+                  <div>
+                    <label className="block text-xs font-medium text-ws-600 mb-1">Root Work Item</label>
+                    <select className={`${selectClass} w-full`} value={root} onChange={(e) => setRoot(e.target.value)} disabled={!program}>
+                      <option value="">{program ? 'Choose root work item…' : 'Select a program first'}</option>
+                      {graph?.nodes.map((node) => (
+                        <option key={node.work_id} value={node.work_id} disabled={node.restricted}>
+                          {node.restricted ? 'Restricted' : `${node.work_id} · ${node.deliverable ?? 'Work item'}`}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {(missing.has('decision_type') || !type) && (
+                  <div>
+                    <label className="block text-xs font-medium text-ws-600 mb-1">Decision Type</label>
+                    <select className={`${selectClass} w-full`} value={type} onChange={(e) => setType(e.target.value as DecisionType)}>
+                      <option value="">Choose decision type…</option>
+                      {types.map((t) => <option key={t} value={t}>{t}</option>)}
+                    </select>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {message && <p role="alert" className="whitespace-pre-line text-sm text-danger-700">{message}</p>}
+
+        <p className="text-xs text-ws-500">
+          Saving creates a Draft. Nothing is analysed, committed, or sent to recipients until it is approved.
+        </p>
+      </div>
+    </Drawer>
+  )
+}
+
+const DecisionWorkflowDrawer: React.FC<{ id: string | null; onClose: () => void; onNavigate: (id: string) => void }> = ({ id, onClose, onNavigate }) => {
+  const navigate = useNavigate()
+  const { data: detail, error, isLoading, mutate } = useDecision(id)
+  const { user, employees, byId } = useSession()
+  const [tab, setTab] = useState('Overview')
+  const [confirm, setConfirm] = useState<'approve' | 'reverse' | 'process' | null>(null)
+  const [reason, setReason] = useState('')
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const { data: preview } = usePreview(id, previewOpen || tab === 'Impact' || detail?.decision.status === 'Draft')
+  const { data: audit = [] } = useAudit({ decision_id: tab === 'Audit' ? id ?? undefined : undefined, limit: 200 })
+  const canManage = detail ? decisionActions(detail, {
+    user,
+    employees,
+    byId,
+    clearance: user?.clearance ?? null,
+    isManager: user?.role === 'Manager',
+    directReports: employees.filter((employee) => employee.manager_id === user?.employee_id),
+    isConfidential: user?.clearance === 'Confidential',
+  }) : null
+  const canAck = Boolean(canManage && (canManage.approve || canManage.process || canManage.reverse))
+  const { data: acknowledgements = [] } = useAcknowledgements(id, tab === 'Pending acknowledgements' && canAck)
+  const { data: explanation, error: explainErrorResult, isLoading: explaining, trigger: explain } = useExplain(tab === 'Explain' ? id : null)
+  const { approve, processDecision, reverse } = useRippleActions()
+  const toast = useRippleToast()
+
+  useEffect(() => {
+    setTab('Overview')
+    setConfirm(null)
+    setReason('')
+    setPreviewOpen(false)
+  }, [id])
+
+  const detailDecision = detail?.decision
+
+  const confirmAction = async () => {
+    if (!id || !confirm) return
+    try {
+      if (confirm === 'approve') {
+        const result = await approve(id)
+        toast.success(
+          'Decision approved',
+          `${result.notifications.length} notifications created · ${result.notifications.filter((n) => n.content.redacted).length} redacted`
+        )
+      } else if (confirm === 'process') {
+        await processDecision(id)
+        toast.success('Decision processed', 'Impacts computed and notifications created.')
+      } else {
+        const result = await reverse(id, reason || undefined)
+        toast.success('Decision reversed', `Reversal decision ${result.decision.decision_id} created.`)
+      }
+      await mutate()
+    } catch (e) {
+      toast.error('Action failed', explainError(e instanceof ApiError ? e : new Error(String(e))))
+    }
+    setConfirm(null)
+  }
+
+  const tabs = [
+    'Overview',
+    'Impact',
+    'Excluded',
+    'Recipients & actions',
+    ...(canAck ? ['Pending acknowledgements'] : []),
+    'Review items',
+    'Audit',
+    'Explain',
+  ]
+
+  const isDraft = detailDecision?.status === 'Draft'
+  const displayImpacts: ImpactItem[] = isDraft ? (preview?.impact ?? []) : (detail?.impact ?? [])
+  const displayExcluded = isDraft ? (preview?.excluded ?? []) : (detail?.excluded ?? [])
+  const displayNotifications = isDraft ? (preview?.notifications ?? []) : (detail?.notifications ?? [])
+  const displayAudit: AuditEvent[] = (detail?.audit_events && detail.audit_events.length > 0) ? detail.audit_events : audit
+
+  return (
+    <Drawer
+      open={Boolean(id)}
+      onClose={onClose}
+      title={detailDecision?.decision_id ?? 'Decision'}
+      subtitle={detailDecision ? `${detailDecision.decision_type} · Program ${detailDecision.program_id}` : undefined}
+      width="max-w-3xl"
+    >
+      {isLoading ? (
+        <p className="py-10 text-center text-sm text-ws-500">Loading decision…</p>
+      ) : error ? (
+        <p role="alert" className="p-4 text-sm text-danger-700">{error.message}</p>
+      ) : detail ? (
+        <div className="space-y-5">
+          {/* Header Metadata Badge Row */}
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge>{detail.decision.status}</StatusBadge>
+            <ClearanceBadge clearance={detail.decision.visibility} />
+            <span className="text-xs text-ws-500">
+              {detail.decision.processed ? 'Processed' : 'Unprocessed'} · {detail.decision.timestamp}
+            </span>
+          </div>
+
+          {/* Server Note Banner */}
+          {detail.note && (
+            <div className="rounded-lg border border-brand-200 bg-brand-50/50 px-3 py-2 text-sm text-brand-900">
+              {detail.note}
+            </div>
+          )}
+
+          {/* Action Bar */}
+          <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-ws-100">
+            {canManage?.preview && (
+              <Button size="sm" variant="secondary" onClick={() => { setPreviewOpen(true); setTab('Impact') }}>
+                Preview impact
+              </Button>
+            )}
+            {canManage?.approve && (
+              <Button size="sm" onClick={() => { setPreviewOpen(true); setConfirm('approve') }}>
+                Approve
+              </Button>
+            )}
+            {canManage?.process && (
+              <Button size="sm" onClick={() => setConfirm('process')}>
+                Process
+              </Button>
+            )}
+            {canManage?.reverse && (
+              <Button size="sm" variant="danger" onClick={() => setConfirm('reverse')}>
+                Reverse
+              </Button>
+            )}
+            {detail.decision.status === 'Approved' && detail.decision.processed && (
+              <span title="Revision is not available yet (501)">
+                <Button size="sm" variant="secondary" disabled>Revise</Button>
+              </span>
+            )}
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                onClose()
+                navigate(`/impact-explorer?decision=${encodeURIComponent(detail.decision.decision_id)}`)
+              }}
+            >
+              Open Impact Explorer
+            </Button>
+          </div>
+
+          {/* Lifecycle Stepper indicator */}
+          <div className="rounded-lg bg-ws-50 p-3 border border-ws-100">
+            <p className="text-xs font-semibold uppercase tracking-wider text-ws-500 mb-1.5">Lifecycle Stage</p>
+            <div className="flex items-center gap-2 text-xs">
+              <span className={`px-2 py-0.5 rounded font-medium ${detail.decision.status === 'Draft' ? 'bg-brand-600 text-white' : 'bg-ws-200 text-ws-700'}`}>
+                1. Draft
+              </span>
+              <span className="text-ws-400">→</span>
+              <span className={`px-2 py-0.5 rounded font-medium ${detail.decision.status === 'Approved' ? 'bg-brand-600 text-white' : 'bg-ws-200 text-ws-700'}`}>
+                2. Approved
+              </span>
+              <span className="text-ws-400">→</span>
+              <span className={`px-2 py-0.5 rounded font-medium ${detail.decision.status === 'Reversed' ? 'bg-danger-600 text-white' : 'bg-ws-200 text-ws-700'}`}>
+                3. Reversed
+              </span>
+            </div>
+            {detail.reverses && (
+              <p className="mt-2 text-xs text-ws-700">
+                Reversal of counterpart decision:{' '}
+                <button type="button" className="font-semibold text-brand-700 underline" onClick={() => onNavigate(detail.reverses!)}>
+                  {detail.reverses}
+                </button>
+              </p>
+            )}
+            {detail.reversed_by && (
+              <p className="mt-2 text-xs text-ws-700">
+                Reversed by counterpart decision:{' '}
+                <button type="button" className="font-semibold text-danger-700 underline" onClick={() => onNavigate(detail.reversed_by!)}>
+                  {detail.reversed_by}
+                </button>
+              </p>
+            )}
+          </div>
+
+          {/* Reversal note / reason prompt */}
+          {confirm === 'reverse' && (
+            <label className="block text-sm font-medium text-ws-800">
+              Reversal reason (optional)
+              <textarea
+                className="mt-1 w-full rounded-lg border border-ws-200 p-2 text-sm focus:outline-none focus:ring-2 focus:ring-danger-500"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder="Why is this decision being reversed?"
+              />
+            </label>
+          )}
+
+          {/* Tab Navigation */}
+          <Tabs tabs={tabs.map((label) => ({ key: label, label }))} activeKey={tab} onChange={setTab} />
+
+          {/* Tab Contents */}
+          <div className="min-h-64 space-y-3 text-sm">
+            {tab === 'Overview' && (
+              <div className="space-y-3">
+                <div className="rounded-lg border border-ws-200 bg-white p-4 space-y-2">
+                  <p className="text-xs font-semibold uppercase text-ws-500">Decision Statement</p>
+                  <p className="text-sm font-medium text-ws-900 whitespace-pre-wrap">
+                    {detail.decision.decision_text === 'Confidential decision' ? <Redacted /> : detail.decision.decision_text}
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-3 text-xs">
+                  <div className="rounded-lg border border-ws-100 p-3 bg-white">
+                    <p className="text-ws-500">Decider</p>
+                    <p className="mt-0.5 font-semibold text-ws-800">
+                      {detail.decision.decider_id === 'REDACTED' ? <Redacted /> : detail.decision.decider_id}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-ws-100 p-3 bg-white">
+                    <p className="text-ws-500">Root Work Item</p>
+                    <p className="mt-0.5 font-semibold text-ws-800">
+                      {detail.decision.root_work_id === 'REDACTED' ? <Redacted /> : detail.decision.root_work_id}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {tab === 'Impact' && (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-ws-600">
+                    {isDraft ? 'Preview Impact' : 'Committed Impact Scope'} ({displayImpacts.length} items)
+                  </p>
+                  {isDraft && (
+                    <span className="rounded-full bg-warning-100 px-2 py-0.5 text-xs font-medium text-warning-800">
+                      Preview only: nothing was sent
+                    </span>
+                  )}
+                </div>
+
+                {displayImpacts.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-ws-500">
+                    {isDraft
+                      ? 'No impact preview loaded yet. Click "Preview impact" above.'
+                      : (detail.note?.includes('Restricted view')
+                          ? 'No items in this decision are assigned to you (Rule R4).'
+                          : 'No downstream work items impacted.')}
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {displayImpacts.map((item) => (
+                      <div key={item.work_id} className="rounded-lg border border-ws-200 bg-white p-3 hover:bg-ws-50 transition-colors">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <strong className="font-semibold text-ws-900">{item.work_id}</strong>
+                            <span className="rounded-full bg-ws-100 px-2 py-0.5 text-xs capitalize text-ws-700">
+                              {item.kind} · depth {item.depth}
+                            </span>
+                            <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${item.work_status === 'Closed' ? 'bg-ws-100 text-ws-600' : 'bg-brand-50 text-brand-700'}`}>
+                              {item.work_status}
+                            </span>
+                          </div>
+                          <span
+                            className={`text-xs ${item.notify_owner ? 'text-brand-700 font-medium' : 'text-ws-400'}`}
+                            title="Closed items are traversed but their owner is not notified (Rule R3)"
+                          >
+                            {item.notify_owner ? 'Owner notified' : 'Owner not notified (R3)'}
+                          </span>
+                        </div>
+                        <div className="mt-1 flex items-center gap-2 text-xs text-ws-600">
+                          <span className="font-mono text-ws-500">{item.path.join(' → ')}</span>
+                          <span className="text-ws-300">·</span>
+                          <span>{item.reason}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {tab === 'Excluded' && (
+              <div className="space-y-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-ws-600">
+                  Excluded Work Items ({displayExcluded.length})
+                </p>
+                {displayExcluded.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-ws-500">No excluded work items.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {displayExcluded.map((item, idx) => (
+                      <div key={item.work_id ?? idx} className="rounded-lg border border-ws-200 bg-white p-3">
+                        <strong className="text-ws-900">{item.work_id}</strong>
+                        <p className="mt-1 text-xs text-ws-600">{item.reason}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {tab === 'Recipients & actions' && (
+              <div className="space-y-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-ws-600">
+                  Recipients & Notifications ({displayNotifications.length})
+                </p>
+                {displayNotifications.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-ws-500">
+                    {detail.decision.visibility === 'Confidential' && user?.clearance !== 'Confidential' && detail.decision.decider_id !== user?.employee_id
+                      ? 'Notification records are restricted by Rule R4. Only the decider, their manager, or assigned recipients can view their notices.'
+                      : 'No notifications created for this decision.'}
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {displayNotifications.map((n) => (
+                      <div key={n.notification_id} className="rounded-lg border border-ws-200 bg-white p-3 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-ws-900">
+                            Recipient: {n.recipient_id}
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <StatusBadge>{n.status}</StatusBadge>
+                            <span className="rounded-full bg-ws-100 px-2 py-0.5 text-xs text-ws-700 capitalize">{n.kind}</span>
+                            {n.content.redacted && (
+                              <span className="rounded-full bg-warning-100 px-2 py-0.5 text-xs font-medium text-warning-800">Redacted</span>
+                            )}
+                          </div>
+                        </div>
+                        <p className="text-xs text-ws-700">
+                          {n.content.redacted ? (n.content.safe_context ?? 'Confidential decision notification') : n.content.message}
+                        </p>
+                        {n.content.your_items && n.content.your_items.length > 0 && (
+                          <div className="mt-1 pt-1 border-t border-ws-100 text-xs text-ws-500">
+                            Assigned work: {n.content.your_items.map((x) => `${x.work_id} (${x.deliverable})`).join(', ')}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {tab === 'Pending acknowledgements' && (
+              <div className="space-y-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-ws-600">
+                  Pending Acknowledgements
+                </p>
+                {acknowledgements.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-ws-500">All notifications acknowledged or none pending.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {acknowledgements.map((item, i) => (
+                      <pre key={i} className="rounded-lg bg-ws-50 p-3 text-xs overflow-auto border border-ws-200">
+                        {JSON.stringify(item, null, 2)}
+                      </pre>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {tab === 'Review items' && (
+              <div className="space-y-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-ws-600">
+                  Review Queue Items ({detail.review_items?.length ?? 0})
+                </p>
+                {(!detail.review_items || detail.review_items.length === 0) ? (
+                  <p className="py-8 text-center text-sm text-ws-500">No review items open for this decision.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {detail.review_items.map((item) => (
+                      <div key={item.review_id} className="rounded-lg border border-ws-200 bg-white p-3">
+                        <div className="flex items-center justify-between">
+                          <strong className="text-ws-900">{item.review_id}</strong>
+                          <span className="rounded-full bg-warning-100 px-2 py-0.5 text-xs font-medium text-warning-800">
+                            {item.state}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-ws-600">{item.reason}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {tab === 'Audit' && (
+              <div className="space-y-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-ws-600">
+                  Audit History ({displayAudit.length} events)
+                </p>
+                {displayAudit.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-ws-500">No audit events recorded.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {displayAudit.map((event: AuditEvent, i: number) => (
+                      <div key={`${event.seq ?? i}-${event.event}-${event.actor ?? ''}`} className="rounded-lg border border-ws-200 bg-white p-3">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-semibold text-ws-900">{event.event}</span>
+                          <span className="text-ws-500">{event.actor ?? 'System'} · {event.ts ?? ''}</span>
+                        </div>
+                        {event.detail.redacted === true ? (
+                          <div className="mt-1.5"><Redacted /></div>
+                        ) : (
+                          <pre className="mt-1.5 whitespace-pre-wrap text-[11px] text-ws-600 bg-ws-50 p-2 rounded border border-ws-100">
+                            {JSON.stringify(event.detail, null, 2)}
+                          </pre>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {tab === 'Explain' && (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-ws-600">AI Impact Explanation</p>
+                  <Button size="sm" variant="secondary" onClick={() => void explain()} loading={explaining}>
+                    {explanation ? 'Re-generate explanation' : 'Explain impact'}
+                  </Button>
+                </div>
+
+                {explainErrorResult && (
+                  <p role="alert" className="text-sm text-danger-700">{explainError(explainErrorResult)}</p>
+                )}
+
+                {explanation && (
+                  <div className="rounded-lg border border-brand-200 bg-brand-50/40 p-4 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="rounded-full bg-brand-100 px-2 py-0.5 text-xs font-medium text-brand-800 capitalize">
+                        Source: {explanation.source ?? 'template'}
+                      </span>
+                    </div>
+                    <p className="text-sm text-ws-800 leading-relaxed">{explanation.text}</p>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <ConfirmDialog
+            open={Boolean(confirm)}
+            onClose={() => setConfirm(null)}
+            onConfirm={confirmAction}
+            title={confirm === 'approve' ? 'Approve this decision?' : confirm === 'reverse' ? 'Reverse this decision?' : 'Process this decision?'}
+            message={
+              confirm === 'approve'
+                ? `The server will approve this draft and create notifications: ${preview?.impact?.length ?? 0} affected work items, ${preview?.recipients?.length ?? 0} recipients (${preview?.notifications?.filter((n) => n.content.redacted).length ?? 0} redacted).`
+                : confirm === 'reverse'
+                ? 'This creates a reversal decision and reconciles existing notifications.'
+                : 'Process this approved decision and compute its impact records.'
+            }
+            confirmLabel={confirm === 'reverse' ? 'Reverse' : confirm === 'approve' ? 'Approve' : 'Process'}
+            danger={confirm === 'reverse'}
+          />
+        </div>
+      ) : null}
+    </Drawer>
   )
 }
 

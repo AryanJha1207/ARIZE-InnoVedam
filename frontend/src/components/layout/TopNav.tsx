@@ -1,4 +1,5 @@
 import React, { useRef, useEffect } from 'react'
+import useSWR from 'swr'
 import { useLocation, useNavigate } from 'react-router'
 import {
   Menu,
@@ -13,8 +14,9 @@ import {
 } from 'lucide-react'
 import { useLayout } from '@/context/layout'
 import { useRippleToast } from '@/context/toast'
-import { useRippleSettings } from '@/context/settings'
-import { useRippleStore } from '@/context/rippleStore'
+import { api } from '@/api/client'
+import { useSession } from '@/state/user'
+import { ClearanceBadge, RoleBadge } from '@/components/ui'
 import { cn } from '@/lib/cn'
 
 const PAGE_TITLES: Record<string, { title: string; breadcrumb: string[] }> = {
@@ -35,10 +37,13 @@ export const TopNav: React.FC = () => {
   const { setMobileNavOpen, setNotificationPanelOpen, setSearchOpen, userDropdownOpen, setUserDropdownOpen } =
     useLayout()
   const { info } = useRippleToast()
-  const { settings } = useRippleSettings()
-  const { notifications } = useRippleStore()
-  const currentUser = settings.profile
-  const unreadCount = notifications.filter((n) => !n.read).length
+  const { user, logout } = useSession()
+  const { data: notifications = [] } = useSWR(
+    user ? ['notifications', user.employee_id] : null,
+    () => api.listNotifications({ mine: true }),
+    { refreshInterval: 15000 }
+  )
+  const unreadCount = notifications.filter((n) => n.status === 'Pending').length
 
   const pageInfo = PAGE_TITLES[location.pathname] ?? { title: 'RIPPLE', breadcrumb: ['RIPPLE'] }
   const dropdownRef = useRef<HTMLDivElement>(null)
@@ -149,14 +154,14 @@ export const TopNav: React.FC = () => {
           >
             {/* Avatar */}
             <div className="w-8 h-8 rounded-full rp-brand-gradient flex items-center justify-center text-white text-[12px] font-bold shrink-0">
-              {currentUser.initials}
+              {user?.employee_id.slice(-2) ?? '??'}
             </div>
             <div className="hidden md:block text-left">
               <p className="text-[13px] font-semibold text-ws-800 leading-tight truncate max-w-[120px]">
-                {currentUser.name}
+                {user?.employee_id}
               </p>
               <p className="text-[11px] text-ws-400 leading-tight truncate max-w-[120px]">
-                {currentUser.jobTitle || currentUser.role}
+                {user?.team}
               </p>
             </div>
             <ChevronDown
@@ -174,8 +179,9 @@ export const TopNav: React.FC = () => {
             >
               {/* User info header */}
               <div className="px-4 py-3 border-b border-ws-100">
-                <p className="text-[13px] font-semibold text-ws-800">{currentUser.name}</p>
-                <p className="text-[12px] text-ws-400 mt-0.5">{currentUser.email}</p>
+                <p className="text-[13px] font-semibold text-ws-800">{user?.employee_id}</p>
+                <p className="text-[12px] text-ws-400 mt-0.5">{user?.team}</p>
+                {user && <div className="mt-2 flex gap-1.5"><RoleBadge role={user.role} size="sm" /><ClearanceBadge clearance={user.clearance} size="sm" /></div>}
               </div>
 
               {/* Menu items */}
@@ -187,8 +193,8 @@ export const TopNav: React.FC = () => {
                 />
                 <DropdownItem
                   icon={Settings}
-                  label="Settings"
-                  onClick={() => { setUserDropdownOpen(false); navigate('/settings') }}
+                  label="Switch user"
+                  onClick={() => { setUserDropdownOpen(false); navigate('/login') }}
                 />
                 <DropdownItem
                   icon={Zap}
@@ -202,7 +208,7 @@ export const TopNav: React.FC = () => {
                   icon={LogOut}
                   label="Sign out"
                   variant="danger"
-                  onClick={() => { setUserDropdownOpen(false); info('Demo Session', 'Frontend demonstration mode — no active server session.') }}
+                  onClick={() => { setUserDropdownOpen(false); logout(); navigate('/login', { replace: true }) }}
                 />
               </div>
             </div>

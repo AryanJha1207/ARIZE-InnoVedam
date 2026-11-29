@@ -1,0 +1,35 @@
+{
+  "status": 200,
+  "body": {
+    "total_employees": 30,
+    "total_work_items": 120,
+    "total_dependencies": 132,
+    "total_decisions": 60,
+    "teams": [
+      "Design",
+      "Engineering",
+      "Finance",
+      "Legal",
+      "Marketing",
+      "Operations",
+      "Product",
+      "Sales",
+      "Security",
+      "Support"
+    ],
+    "programs": [
+      "P001",
+      "P002",
+      "P003",
+      "P004",
+      "P005",
+      "P006",
+      "P007",
+      "P008",
+      "P009",
+      "P010",
+      "P011",
+      "P012"
+    ]
+  }
+}

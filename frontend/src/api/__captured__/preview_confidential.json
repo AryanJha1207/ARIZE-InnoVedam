@@ -1,0 +1,298 @@
+{
+  "status": 200,
+  "body": {
+    "decision_id": "B003",
+    "timestamp": "2026-09-21 09:00:00",
+    "program_id": "P003",
+    "root_work_id": "W030",
+    "decider_id": "E030",
+    "decision_type": "Budget revision",
+    "status": "Approved",
+    "visibility": "Confidential",
+    "reverses_id": null,
+    "decision_text": "Budget revision: Security review for program 03; apply revised operational instruction.",
+    "text": "Budget revision: Security review for program 03; apply revised operational instruction.",
+    "impacts": [
+      {
+        "work_id": "W030",
+        "depth": 0,
+        "kind": "root",
+        "via_work_id": null,
+        "path": [
+          "W030"
+        ],
+        "owner_id": "E030",
+        "work_status": "Open",
+        "notify_owner": true,
+        "reason": "root: W030"
+      },
+      {
+        "work_id": "W024",
+        "depth": 1,
+        "kind": "direct",
+        "via_work_id": "W030",
+        "path": [
+          "W030",
+          "W024"
+        ],
+        "owner_id": "E012",
+        "work_status": "Open",
+        "notify_owner": true,
+        "reason": "direct: W030 -> W024"
+      },
+      {
+        "work_id": "W025",
+        "depth": 2,
+        "kind": "indirect",
+        "via_work_id": "W024",
+        "path": [
+          "W030",
+          "W024",
+          "W025"
+        ],
+        "owner_id": "E015",
+        "work_status": "Open",
+        "notify_owner": true,
+        "reason": "indirect: W030 -> W024 -> W025"
+      },
+      {
+        "work_id": "W026",
+        "depth": 2,
+        "kind": "indirect",
+        "via_work_id": "W024",
+        "path": [
+          "W030",
+          "W024",
+          "W026"
+        ],
+        "owner_id": "E018",
+        "work_status": "Open",
+        "notify_owner": true,
+        "reason": "indirect: W030 -> W024 -> W026"
+      }
+    ],
+    "notifications": [],
+    "audit_events": [],
+    "note": "Preview only: nothing was sent.",
+    "recipients": [],
+    "reverses": null,
+    "reversed_by": null,
+    "excluded": [
+      {
+        "work_id": "W021",
+        "reason": "no dependency path from root (R2)"
+      },
+      {
+        "work_id": "W022",
+        "reason": "no dependency path from root (R2)"
+      },
+      {
+        "work_id": "W023",
+        "reason": "no dependency path from root (R2)"
+      },
+      {
+        "work_id": "W027",
+        "reason": "no dependency path from root (R2)"
+      },
+      {
+        "work_id": "W028",
+        "reason": "no dependency path from root (R2)"
+      },
+      {
+        "work_id": "W029",
+        "reason": "no dependency path from root (R2)"
+      }
+    ],
+    "review_items": [],
+    "insights": {
+      "priority": {
+        "label": "Priority guidance (heuristic, not measured business impact)",
+        "items": [
+          {
+            "work_id": "W030",
+            "team": "Security",
+            "owner_id": "E030",
+            "deliverable": "Security review",
+            "score": 1.556,
+            "depth": 0,
+            "days_to_due": 2,
+            "blocks": 3,
+            "max_slip_days": null,
+            "notify_owner": true,
+            "why": "Security review due in 2 day(s), is the decision's root, blocks 3 other affected item(s)"
+          },
+          {
+            "work_id": "W024",
+            "team": "Marketing",
+            "owner_id": "E012",
+            "deliverable": "Launch assets",
+            "score": 1.5,
+            "depth": 1,
+            "days_to_due": 0,
+            "blocks": 2,
+            "max_slip_days": null,
+            "notify_owner": true,
+            "why": "Launch assets due in 0 day(s), 1 hop(s) from the decision, blocks 2 other affected item(s)"
+          },
+          {
+            "work_id": "W025",
+            "team": "Sales",
+            "owner_id": "E015",
+            "deliverable": "Sales enablement",
+            "score": 0.25,
+            "depth": 2,
+            "days_to_due": 0,
+            "blocks": 0,
+            "max_slip_days": null,
+            "notify_owner": true,
+            "why": "Sales enablement due in 0 day(s), 2 hop(s) from the decision, blocks 0 other affected item(s)"
+          },
+          {
+            "work_id": "W026",
+            "team": "Support",
+            "owner_id": "E018",
+            "deliverable": "Support training",
+            "score": 0.25,
+            "depth": 2,
+            "days_to_due": 0,
+            "blocks": 0,
+            "max_slip_days": null,
+            "notify_owner": true,
+            "why": "Support training due in 0 day(s), 2 hop(s) from the decision, blocks 0 other affected item(s)"
+          }
+        ],
+        "teams": [
+          {
+            "team": "Security",
+            "score": 1.556,
+            "band": "High",
+            "items": [
+              {
+                "work_id": "W030",
+                "team": "Security",
+                "owner_id": "E030",
+                "deliverable": "Security review",
+                "score": 1.556,
+                "depth": 0,
+                "days_to_due": 2,
+                "blocks": 3,
+                "max_slip_days": null,
+                "notify_owner": true,
+                "why": "Security review due in 2 day(s), is the decision's root, blocks 3 other affected item(s)"
+              }
+            ],
+            "why": "Security review due in 2 day(s), is the decision's root, blocks 3 other affected item(s)"
+          },
+          {
+            "team": "Marketing",
+            "score": 1.5,
+            "band": "High",
+            "items": [
+              {
+                "work_id": "W024",
+                "team": "Marketing",
+                "owner_id": "E012",
+                "deliverable": "Launch assets",
+                "score": 1.5,
+                "depth": 1,
+                "days_to_due": 0,
+                "blocks": 2,
+                "max_slip_days": null,
+                "notify_owner": true,
+                "why": "Launch assets due in 0 day(s), 1 hop(s) from the decision, blocks 2 other affected item(s)"
+              }
+            ],
+            "why": "Launch assets due in 0 day(s), 1 hop(s) from the decision, blocks 2 other affected item(s)"
+          },
+          {
+            "team": "Sales",
+            "score": 0.25,
+            "band": "Low",
+            "items": [
+              {
+                "work_id": "W025",
+                "team": "Sales",
+                "owner_id": "E015",
+                "deliverable": "Sales enablement",
+                "score": 0.25,
+                "depth": 2,
+                "days_to_due": 0,
+                "blocks": 0,
+                "max_slip_days": null,
+                "notify_owner": true,
+                "why": "Sales enablement due in 0 day(s), 2 hop(s) from the decision, blocks 0 other affected item(s)"
+              }
+            ],
+            "why": "Sales enablement due in 0 day(s), 2 hop(s) from the decision, blocks 0 other affected item(s)"
+          },
+          {
+            "team": "Support",
+            "score": 0.25,
+            "band": "Low",
+            "items": [
+              {
+                "work_id": "W026",
+                "team": "Support",
+                "owner_id": "E018",
+                "deliverable": "Support training",
+                "score": 0.25,
+                "depth": 2,
+                "days_to_due": 0,
+                "blocks": 0,
+                "max_slip_days": null,
+                "notify_owner": true,
+                "why": "Support training due in 0 day(s), 2 hop(s) from the decision, blocks 0 other affected item(s)"
+              }
+            ],
+            "why": "Support training due in 0 day(s), 2 hop(s) from the decision, blocks 0 other affected item(s)"
+          }
+        ]
+      },
+      "efficiency": {
+        "notified": 4,
+        "total": 30,
+        "avoided": 26,
+        "noise_reduction_pct": 86.7
+      },
+      "actions": {
+        "E012": [
+          {
+            "work_id": "W024",
+            "text": "Hold work on W024 Launch assets until your manager confirms.",
+            "level": 1,
+            "default_used": false,
+            "table_hash": "89017e471b0b7328"
+          }
+        ],
+        "E015": [
+          {
+            "work_id": "W025",
+            "text": "Hold new client commitments tied to W025 until your manager confirms.",
+            "level": 1,
+            "default_used": false,
+            "table_hash": "89017e471b0b7328"
+          }
+        ],
+        "E018": [
+          {
+            "work_id": "W026",
+            "text": "Hold support training for W026 until your manager confirms.",
+            "level": 1,
+            "default_used": false,
+            "table_hash": "89017e471b0b7328"
+          }
+        ],
+        "E030": [
+          {
+            "work_id": "W030",
+            "text": "Re-schedule the security review for W030 (due 2026-09-23).",
+            "level": 2,
+            "default_used": false,
+            "table_hash": "89017e471b0b7328"
+          }
+        ]
+      },
+      "acknowledgements": null
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "status": 200,
+  "body": {
+    "decision_id": "B003",
+    "timestamp": "2026-09-21 09:00:00",
+    "program_id": "P003",
+    "root_work_id": "REDACTED",
+    "decider_id": "REDACTED",
+    "decision_type": "Other",
+    "status": "Approved",
+    "visibility": "Confidential",
+    "reverses_id": null,
+    "decision_text": "Confidential decision",
+    "text": "Confidential decision",
+    "impacts": [],
+    "notifications": [],
+    "audit_events": [],
+    "note": "Restricted view: confidential decision",
+    "recipients": [],
+    "reverses": null,
+    "reversed_by": null,
+    "excluded": [],
+    "review_items": [],
+    "insights": null
+  }
+}

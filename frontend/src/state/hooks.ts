@@ -8,6 +8,7 @@ import type {
   Notification,
   OrgSummary,
   ProgramGraph,
+  ExplainResponse,
 } from '@/types'
 import { api, endpoints, ApiError } from '@/api/client'
 import { useCurrentUser } from './user'
@@ -38,6 +39,47 @@ export function useDecision(id: string | null | undefined) {
   return useSWR<DecisionDetail, ApiError>(
     id ? [endpoints.decisionDetail(id), userId, id] : null,
     () => api.getDecision(id!)
+  )
+}
+
+export function usePreview(id: string | null | undefined, enabled = true) {
+  const { user } = useCurrentUser()
+  const userId = user?.employee_id || 'anonymous'
+  return useSWR<DecisionDetail, ApiError>(
+    id && enabled ? [endpoints.decisionPreview(id), userId, id] : null,
+    () => api.previewDecision(id!)
+  )
+}
+
+export function useExplain(id: string | null | undefined) {
+  const [data, setData] = useState<ExplainResponse | undefined>()
+  const [error, setError] = useState<ApiError | undefined>()
+  const [isLoading, setIsLoading] = useState(false)
+  const trigger = useCallback(async () => {
+    if (!id) return
+    setIsLoading(true)
+    setError(undefined)
+    try {
+      const result = await api.explainDecision(id)
+      setData(result)
+      return result
+    } catch (err) {
+      const apiError = err instanceof ApiError ? err : new ApiError(0, 'network_error', String(err))
+      setError(apiError)
+      throw apiError
+    } finally {
+      setIsLoading(false)
+    }
+  }, [id])
+  return { data, error, isLoading, trigger }
+}
+
+export function useAcknowledgements(id: string | null | undefined, enabled = true) {
+  const { user } = useCurrentUser()
+  const userId = user?.employee_id || 'anonymous'
+  return useSWR<unknown[], ApiError>(
+    id && enabled ? [endpoints.decisionAcknowledgements(id), userId, id] : null,
+    () => api.getAcknowledgements(id!)
   )
 }
 

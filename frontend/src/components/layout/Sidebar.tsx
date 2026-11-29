@@ -1,4 +1,6 @@
 import React from 'react'
+import useSWR from 'swr'
+import { preload } from 'swr'
 import { NavLink, useLocation } from 'react-router'
 import {
   LayoutDashboard,
@@ -12,14 +14,15 @@ import {
   Settings2,
   ChevronLeft,
   ChevronRight,
-  LogOut,
   X,
   type LucideIcon,
 } from 'lucide-react'
 import { useLayout } from '@/context/layout'
-import { useRippleSettings } from '@/context/settings'
-import { useRippleStore } from '@/context/rippleStore'
+import { useSession } from '@/state/user'
 import { cn } from '@/lib/cn'
+import { ClearanceBadge, RoleBadge } from '@/components/ui'
+import { api } from '@/api/client'
+import { canSeeAdmin } from '@/lib/roles'
 
 interface NavItem {
   label: string
@@ -27,6 +30,7 @@ interface NavItem {
   icon: LucideIcon
   badge?: number
   group?: string
+  requiresAdmin?: boolean
 }
 
 const NAV_ITEMS: NavItem[] = [
@@ -36,9 +40,10 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Notifications',     to: '/notifications',   icon: Bell,            group: 'operations' },
   { label: 'My Tasks',          to: '/my-tasks',        icon: ListChecks,      group: 'operations' },
   { label: 'Employees & Teams', to: '/employees',       icon: Users,           group: 'management' },
-  { label: 'Access Control',    to: '/access-control',  icon: ShieldCheck,     group: 'management' },
+  { label: 'Access & Clearance', to: '/access-control', icon: ShieldCheck,     group: 'management' },
   { label: 'Audit History',     to: '/audit-history',   icon: ClipboardList,   group: 'system' },
   { label: 'Settings',          to: '/settings',        icon: Settings2,       group: 'system' },
+  { label: 'Admin',             to: '/admin',           icon: ShieldCheck,     group: 'system', requiresAdmin: true },
 ]
 
 const GROUP_LABELS: Record<string, string> = {
@@ -50,18 +55,31 @@ const GROUP_LABELS: Record<string, string> = {
 
 export const Sidebar: React.FC = () => {
   const { sidebarCollapsed, toggleSidebar, mobileNavOpen, setMobileNavOpen } = useLayout()
-  const { settings } = useRippleSettings()
-  const { notifications, tasks } = useRippleStore()
-  const currentUser = settings.profile
-  const unreadCount = notifications.filter((n) => !n.read).length
-  const openTasksCount = tasks.filter((t) => t.status !== 'completed').length
+  const { user, clearance, isManager, employees, byId, directReports, isConfidential } = useSession()
+  const { data: notifications = [] } = useSWR(
+    user ? ['notifications', user.employee_id] : null,
+    () => api.listNotifications({ mine: true }),
+    { refreshInterval: 15000 }
+  )
+  const { data: dashboard } = useSWR(
+    user ? ['dashboard', user.employee_id] : null,
+    () => api.getDashboard(),
+    { refreshInterval: 15000 }
+  )
+  const pendingCount = notifications.filter((n) => n.status === 'Pending').length
+  const taskCount = notifications.filter((n) => ['Pending', 'Acknowledged', 'InProgress', 'Blocked'].includes(n.status)).length
+  const navItemsWithBadges = NAV_ITEMS
+    .filter((item) => !item.requiresAdmin || canSeeAdmin({
+      user, employees, byId, clearance, isManager, directReports, isConfidential,
+    }))
+    .map((item) => item.to === '/notifications' ? { ...item, badge: pendingCount + (dashboard?.review_open ?? 0) } : item.to === '/my-tasks' ? { ...item, badge: taskCount } : item)
+  const prefetch = (to: string) => {
+    if (!user) return
+    if (to === '/decisions') void preload(['decisions', user.employee_id], () => api.listDecisions())
+    if (to === '/notifications' || to === '/my-tasks') void preload(['notifications', user.employee_id], () => api.listNotifications({ mine: true }))
+  }
 
-  const navItemsWithBadges = NAV_ITEMS.map((item) => {
-    if (item.to === '/notifications') return { ...item, badge: unreadCount || undefined }
-    if (item.to === '/my-tasks') return { ...item, badge: openTasksCount || undefined }
-    return item
-  })
-
+  // Filter nav items based on role
   return (
     <>
       {/* Mobile backdrop */}
@@ -135,35 +153,35 @@ export const Sidebar: React.FC = () => {
 
         {/* ── Navigation ── */}
         <nav className="flex-1 overflow-y-auto py-4 px-2 space-y-0.5" aria-label="Site navigation">
-          <NavItems items={navItemsWithBadges} collapsed={sidebarCollapsed} />
+          <NavItems items={navItemsWithBadges} collapsed={sidebarCollapsed} onNavigate={prefetch} />
         </nav>
 
         {/* ── Bottom: User profile + collapse toggle ── */}
         <div className="shrink-0 border-t border-navy-800/60 p-2 space-y-1">
           {/* User profile */}
-          <div
-            className={cn(
-              'flex items-center rounded-lg p-2 gap-3 cursor-pointer',
-              'hover:bg-navy-800/60 transition-colors duration-150 group',
-              sidebarCollapsed && 'justify-center',
-            )}
-            title={sidebarCollapsed ? currentUser.name : undefined}
-          >
-            <Avatar initials={currentUser.initials} size="sm" />
-            {!sidebarCollapsed && (
-              <div className="flex-1 min-w-0">
-                <p className="text-white text-[13px] font-semibold truncate leading-tight">
-                  {currentUser.name}
-                </p>
-                <p className="text-navy-400 text-[11px] truncate leading-tight mt-0.5">
-                  {currentUser.jobTitle || currentUser.role}
-                </p>
-              </div>
-            )}
-            {!sidebarCollapsed && (
-              <LogOut size={14} className="text-navy-500 group-hover:text-navy-300 shrink-0 transition-colors" />
-            )}
-          </div>
+          {user && (
+            <div
+              className={cn(
+                'flex items-center rounded-lg p-2 gap-3 cursor-pointer',
+                'hover:bg-navy-800/60 transition-colors duration-150 group',
+                sidebarCollapsed && 'justify-center',
+              )}
+            >
+              <Avatar initials={user.employee_id.slice(-2)} size="sm" />
+              {!sidebarCollapsed && (
+                <div className="flex-1 min-w-0">
+                  <p className="text-white text-[13px] font-semibold truncate leading-tight">
+                    {user.employee_id}
+                  </p>
+                  <p className="mt-0.5 truncate text-[11px] text-navy-400">{user.team}</p>
+                  <div className="flex items-center gap-1.5 mt-1">
+                    <ClearanceBadge clearance={user.clearance} size="sm" />
+                    <RoleBadge role={user.role} size="sm" />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Collapse toggle – desktop only */}
           <button
@@ -192,7 +210,7 @@ export const Sidebar: React.FC = () => {
 }
 
 /* ── Nav items renderer ── */
-const NavItems: React.FC<{ items: NavItem[]; collapsed: boolean }> = ({ items, collapsed }) => {
+const NavItems: React.FC<{ items: NavItem[]; collapsed: boolean; onNavigate: (to: string) => void }> = ({ items, collapsed, onNavigate }) => {
   const location = useLocation()
   let lastGroup = ''
 
@@ -219,6 +237,7 @@ const NavItems: React.FC<{ items: NavItem[]; collapsed: boolean }> = ({ items, c
 
             <NavLink
               to={item.to}
+              onMouseEnter={() => onNavigate(item.to)}
               title={collapsed ? item.label : undefined}
               className={cn(
                 'flex items-center h-10 rounded-lg transition-all duration-150 group relative',

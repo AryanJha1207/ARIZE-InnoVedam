@@ -1,664 +1,88 @@
-import { useState, useRef, useId } from 'react'
-import { Page } from '@/components/common/Page'
-import { Card, Stat } from '@/components/common/Card'
-import { Button } from '@/components/common/Button'
-import { Segmented } from '@/components/common/Segmented'
-import { Dialog } from '@/components/common/Dialog'
-import { ErrorBanner } from '@/components/common/ErrorBanner'
-import { useToast } from '@/components/common/Toast'
-import { useCurrentUser } from '@/state/user'
-import { api } from '@/api/client'
-import {
-  Upload,
-  Play,
-  RotateCcw,
-  BarChart2,
-  AlertTriangle,
-  AlertCircle,
-  FileSpreadsheet,
-  CheckCircle2,
-  ChevronDown,
-  ChevronRight,
-  ShieldAlert,
-} from 'lucide-react'
-import type { Issue, BenchmarkResult } from '@/types'
+import { useRef, useState } from 'react'
+import useSWR, { useSWRConfig } from 'swr'
+import { api, ApiError, isMockMode, setMockMode } from '@/api/client'
+import { useOrgSummary } from '@/state/hooks'
+import { useSession } from '@/state/user'
+import { parseJuryInput } from '@/lib/jury'
+import { Button } from '@/components/ui/Button'
+import { Card } from '@/components/ui/Card'
+import { Modal } from '@/components/ui/Modal'
+import { useRippleToast } from '@/context/toast'
+import type { BenchmarkResult, Issue } from '@/types'
 
-type SplitType = 'dev' | 'holdout' | 'all'
-
-interface ImportResultData {
-  ok: boolean
-  counts: Record<string, number>
-  issues: Issue[]
-}
-
-interface ReplayResultData {
-  processed: number
-  held_drafts: number
-}
+type Operation = { kind: 'import'; file?: File } | { kind: 'replay'; split: 'dev' | 'holdout' | 'all' } | { kind: 'reset' } | { kind: 'benchmark'; split: 'dev' | 'holdout' | 'all' } | { kind: 'jury'; rows: Record<string, unknown>[] }
+const inputClass = 'h-9 rounded-lg border border-ws-200 bg-white px-3 text-sm text-ws-800'
 
 export default function AdminPage() {
-  const { user } = useCurrentUser()
-  const { success, error } = useToast()
-
-  // Running states
-  const [activeOp, setActiveOp] = useState<string | null>(null)
-  const isBusy = activeOp !== null
-
-  // Import state
-  const fileInputRef = useRef<HTMLInputElement>(null)
-  const [importResult, setImportResult] = useState<ImportResultData | null>(null)
-  const [importError, setImportError] = useState<string | null>(null)
-
-  // Replay state
-  const [replaySplit, setReplaySplit] = useState<SplitType>('dev')
-  const [replayResult, setReplayResult] = useState<ReplayResultData | null>(null)
-  const [replayError, setReplayError] = useState<string | null>(null)
-
-  // Reset state
-  const [showResetDialog, setShowResetDialog] = useState(false)
-  const [resetError, setResetError] = useState<string | null>(null)
-
-  // Benchmark state
-  const [benchmarkSplit, setBenchmarkSplit] = useState<SplitType>('dev')
+  const { user } = useSession()
+  const { mutate } = useSWRConfig()
+  const toast = useRippleToast()
+  const { data: health, error: healthError, mutate: reloadHealth } = useSWR('admin-health', () => api.getHealth(), { refreshInterval: 30000 })
+  const { data: org } = useOrgSummary()
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [operation, setOperation] = useState<Operation | null>(null)
+  const [confirmText, setConfirmText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [importResult, setImportResult] = useState<{ counts: Record<string, number>; issues: Issue[] } | null>(null)
+  const [replayResult, setReplayResult] = useState<{ processed: number; held_drafts: number } | null>(null)
   const [benchmarkResult, setBenchmarkResult] = useState<BenchmarkResult | null>(null)
-  const [benchmarkError, setBenchmarkError] = useState<string | null>(null)
-  const [showFailures, setShowFailures] = useState(false)
+  const [juryText, setJuryText] = useState('')
+  const [juryKeyText, setJuryKeyText] = useState('')
+  const [juryResult, setJuryResult] = useState<Record<string, unknown> | null>(null)
+  const [replaySplit, setReplaySplit] = useState<'dev' | 'holdout' | 'all'>('all')
+  const [benchmarkSplit, setBenchmarkSplit] = useState<'dev' | 'holdout' | 'all'>('dev')
+  const [mockMode, setMockModeState] = useState(isMockMode())
+  const requiredText = !operation ? '' : operation.kind === 'reset' ? 'RESET' : operation.kind === 'jury' ? 'RUN JURY' : operation.kind === 'replay' && operation.split === 'holdout' || operation.kind === 'benchmark' && operation.split === 'holdout' ? 'HOLDOUT' : 'CONFIRM'
+  const benchmarkRows: Array<[string, BenchmarkResult['affected_work']]> = benchmarkResult ? [['Affected work', benchmarkResult.affected_work], ['Recipients', benchmarkResult.recipients]] : []
 
-  // Holdout Confirmation Dialog State
-  const [pendingHoldoutAction, setPendingHoldoutAction] = useState<'replay' | 'benchmark' | null>(null)
-  const [holdoutInputText, setHoldoutInputText] = useState('')
-  const [holdoutError, setHoldoutError] = useState<string | null>(null)
-
-  // Unique IDs for accessibility
-  const importFileId = useId()
-  const holdoutInputId = useId()
-
-  // 1. IMPORT
-  const handleImport = async (file?: File) => {
-    if (isBusy) return
-    setActiveOp('import')
-    setImportError(null)
-    setImportResult(null)
-
+  const execute = async () => {
+    if (!operation || confirmText !== requiredText) return
+    setBusy(true); setError('')
     try {
-      const res = await api.importWorkbook(file)
-      setImportResult(res)
-      success(
-        'Workbook Imported',
-        `Imported: ${res.counts.employees || 0} employees, ${res.counts.work_items || 0} items, ${res.counts.decisions || 0} decisions.`
-      )
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Import failed'
-      setImportError(msg)
-      error('Import Failed', msg)
-    } finally {
-      setActiveOp(null)
-      if (fileInputRef.current) {
-        fileInputRef.current.value = ''
+      if (operation.kind === 'import') {
+        const result = await api.importWorkbook(operation.file)
+        setImportResult({ counts: result.counts, issues: result.issues })
+        toast.success('Workbook imported', Object.entries(result.counts).map(([key, value]) => `${key}: ${value}`).join(' · '))
+      } else if (operation.kind === 'replay') {
+        const result = await api.replay(operation.split)
+        setReplayResult(result); toast.success('Replay completed', `${result.processed} processed · ${result.held_drafts} held drafts`)
+      } else if (operation.kind === 'reset') {
+        await api.reset(); toast.success('System reset', 'Derived decisions and notification state were reset.')
+      } else if (operation.kind === 'benchmark') {
+        const result = await api.runBenchmark(operation.split)
+        setBenchmarkResult(result); toast.success('Benchmark completed', `${result.decisions} decisions · ${result.split}`)
+      } else {
+        let key: Record<string, Record<string, unknown>> | undefined
+        if (juryKeyText.trim()) key = JSON.parse(juryKeyText) as Record<string, Record<string, unknown>>
+        const result = await api.runJury({ rows: operation.rows, ...(key ? { key } : {}) })
+        setJuryResult(typeof result === 'object' && result !== null ? result as Record<string, unknown> : { result })
+        toast.success('Jury run completed')
       }
-    }
+      await mutate(() => true)
+      await reloadHealth()
+    } catch (e) {
+      const message = e instanceof ApiError ? `${e.status} ${e.code}: ${e.message}` : e instanceof Error ? e.message : String(e)
+      setError(message); toast.error('Operation failed', message)
+    } finally { setBusy(false); setOperation(null); setConfirmText(''); if (fileRef.current) fileRef.current.value = '' }
   }
 
-  // 2. REPLAY
-  const triggerReplay = async (split: SplitType) => {
-    setActiveOp('replay')
-    setReplayError(null)
-    setReplayResult(null)
-
-    try {
-      const res = await api.replay(split)
-      setReplayResult(res)
-      success('Replay Completed', `Processed ${res.processed} decisions · Held ${res.held_drafts} drafts`)
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Replay failed'
-      setReplayError(msg)
-      error('Replay Failed', msg)
-    } finally {
-      setActiveOp(null)
-    }
+  const startJury = () => {
+    try { setOperation({ kind: 'jury', rows: parseJuryInput(juryText) }); setConfirmText('') }
+    catch (e) { setError(e instanceof Error ? e.message : String(e)) }
   }
 
-  const handleReplayClick = () => {
-    if (isBusy) return
-    if (replaySplit === 'holdout') {
-      setPendingHoldoutAction('replay')
-      setHoldoutInputText('')
-      setHoldoutError(null)
-    } else {
-      triggerReplay(replaySplit)
-    }
-  }
-
-  // 3. RESET
-  const handleResetConfirm = async () => {
-    if (isBusy) return
-    setActiveOp('reset')
-    setResetError(null)
-
-    try {
-      await api.reset()
-      setShowResetDialog(false)
-      success('System Reset', 'Derived state and test decisions cleared. Baseline org preserved.')
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Reset failed'
-      setResetError(msg)
-      error('Reset Failed', msg)
-    } finally {
-      setActiveOp(null)
-    }
-  }
-
-  // 4. BENCHMARK
-  const triggerBenchmark = async (split: SplitType) => {
-    setActiveOp('benchmark')
-    setBenchmarkError(null)
-    setBenchmarkResult(null)
-
-    try {
-      const res = await api.runBenchmark(split)
-      setBenchmarkResult(res)
-      success('Benchmark Finished', `Evaluated ${res.decisions} decisions on ${res.split} split.`)
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Benchmark run failed'
-      setBenchmarkError(msg)
-      error('Benchmark Failed', msg)
-    } finally {
-      setActiveOp(null)
-    }
-  }
-
-  const handleBenchmarkClick = () => {
-    if (isBusy) return
-    if (benchmarkSplit === 'holdout') {
-      setPendingHoldoutAction('benchmark')
-      setHoldoutInputText('')
-      setHoldoutError(null)
-    } else {
-      triggerBenchmark(benchmarkSplit)
-    }
-  }
-
-  // Confirm Holdout Execution
-  const handleHoldoutConfirm = () => {
-    if (holdoutInputText.trim() !== 'HOLDOUT') {
-      setHoldoutError('You must type HOLDOUT exactly to proceed.')
-      return
-    }
-
-    const action = pendingHoldoutAction
-    setPendingHoldoutAction(null)
-    setHoldoutInputText('')
-    setHoldoutError(null)
-
-    if (action === 'replay') {
-      triggerReplay('holdout')
-    } else if (action === 'benchmark') {
-      triggerBenchmark('holdout')
-    }
-  }
-
-  // Group issues into Blocking & Warnings
-  const blockingIssues = importResult?.issues.filter((i) => i.severity === 'blocking') || []
-  const warningIssues = importResult?.issues.filter((i) => i.severity === 'warning') || []
-
-  return (
-    <Page
-      title="Admin & Operations Control"
-      subtitle="Demo lifecycle control panel, dataset ingestion, replay orchestration, and ground-truth benchmark suite."
-      actions={
-        <div className="flex items-center gap-2 text-xs text-ink-muted">
-          <span>Active Operator:</span>
-          <span className="font-mono font-medium text-ink bg-canvas px-2 py-1 rounded border border-hairline">
-            {user?.employee_id || 'E030'} ({user?.role || 'Operations Lead'})
-          </span>
-        </div>
-      }
-    >
-      <div className="space-y-6">
-        {/* SECTION 1: IMPORT WORKBOOK */}
-        <Card className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-            <div>
-              <h3 className="text-sm font-semibold text-ink flex items-center gap-2">
-                <FileSpreadsheet className="w-4 h-4 text-accent" />
-                1. Import Workbook
-              </h3>
-              <p className="text-xs text-ink-muted mt-0.5">
-                Ingest workbook sheets. Re-imports wipe derived state (actions, notifications, audit log).
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <input
-                ref={fileInputRef}
-                type="file"
-                id={importFileId}
-                aria-label="Upload custom workbook file (.xlsx, .csv)"
-                accept=".xlsx,.csv"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0]
-                  if (file) handleImport(file)
-                }}
-              />
-              <Button
-                variant="secondary"
-                disabled={isBusy}
-                leadingIcon={<Upload className="w-3.5 h-3.5" />}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                Upload File...
-              </Button>
-              <Button
-                variant="primary"
-                loading={activeOp === 'import'}
-                disabled={isBusy}
-                leadingIcon={<FileSpreadsheet className="w-3.5 h-3.5" />}
-                onClick={() => handleImport()}
-              >
-                Import Bundled Workbook
-              </Button>
-            </div>
-          </div>
-
-          {importError && <ErrorBanner error={importError} />}
-
-          {importResult && (
-            <div className="pt-2 border-t border-hairline space-y-4">
-              <div className="flex items-center gap-2 text-xs font-medium text-green-700">
-                <CheckCircle2 className="w-4 h-4" />
-                Ingestion complete. Derived state initialized.
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <Stat label="Employees" value={importResult.counts.employees || 0} />
-                <Stat label="Work Items" value={importResult.counts.work_items || 0} />
-                <Stat label="Dependencies" value={importResult.counts.dependencies || 0} />
-                <Stat label="Decisions" value={importResult.counts.decisions || 0} />
-              </div>
-
-              {/* Blocking issues */}
-              {blockingIssues.length > 0 && (
-                <div className="rounded-md border border-red-200 bg-red-50/50 p-3 space-y-2">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-red-800">
-                    <AlertCircle className="w-4 h-4 text-red-600" />
-                    Blocking Issues ({blockingIssues.length})
-                  </div>
-                  <div className="divide-y divide-red-100 max-h-48 overflow-y-auto">
-                    {blockingIssues.map((issue, idx) => (
-                      <div key={idx} className="py-1.5 flex items-start justify-between text-xs gap-2">
-                        <div className="space-y-0.5">
-                          <span className="font-mono text-red-900 font-semibold mr-2">{issue.code}</span>
-                          <span className="text-red-700">{issue.message}</span>
-                        </div>
-                        {issue.ref && <span className="font-mono text-[11px] text-red-800/80">{issue.ref}</span>}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Warning issues */}
-              {warningIssues.length > 0 && (
-                <div className="rounded-md border border-amber-200 bg-amber-50/50 p-3 space-y-2">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-amber-800">
-                    <AlertTriangle className="w-4 h-4 text-amber-600" />
-                    Validation Warnings ({warningIssues.length})
-                  </div>
-                  <div className="divide-y divide-amber-100 max-h-48 overflow-y-auto">
-                    {warningIssues.map((issue, idx) => (
-                      <div key={idx} className="py-1.5 flex items-start justify-between text-xs gap-2">
-                        <div className="space-y-0.5">
-                          <span className="font-mono text-amber-900 font-semibold mr-2">{issue.code}</span>
-                          <span className="text-amber-800">{issue.message}</span>
-                        </div>
-                        {issue.ref && <span className="font-mono text-[11px] text-amber-800/80">{issue.ref}</span>}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-        </Card>
-
-        {/* SECTION 2: REPLAY */}
-        <Card className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-            <div>
-              <h3 className="text-sm font-semibold text-ink flex items-center gap-2">
-                <Play className="w-4 h-4 text-accent" />
-                2. Replay Workbook Decisions
-              </h3>
-              <p className="text-xs text-ink-muted mt-0.5">
-                Execute historical decisions in sequential timestamp order through the ripple engine.
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              <Segmented
-                value={replaySplit}
-                onChange={(val) => setReplaySplit(val as SplitType)}
-                options={[
-                  { value: 'dev', label: 'Dev (48)' },
-                  { value: 'holdout', label: 'Holdout (12)' },
-                  { value: 'all', label: 'All (60)' },
-                ]}
-              />
-              <Button
-                variant="primary"
-                loading={activeOp === 'replay'}
-                disabled={isBusy}
-                leadingIcon={<Play className="w-3.5 h-3.5" />}
-                onClick={handleReplayClick}
-              >
-                Replay
-              </Button>
-            </div>
-          </div>
-
-          {replaySplit === 'holdout' && (
-            <div className="flex items-start gap-2.5 p-3 rounded-md bg-amber-50/60 border border-amber-200 text-xs text-amber-900">
-              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-              <div>
-                <span className="font-semibold">Holdout Evaluation Partition:</span> The holdout split is reserved for
-                final scoring. Replaying it earlier may contaminate evaluation benchmarks. Requires typed confirmation.
-              </div>
-            </div>
-          )}
-
-          {replayError && <ErrorBanner error={replayError} />}
-
-          {replayResult && (
-            <div className="pt-2 border-t border-hairline flex items-center gap-4 text-xs">
-              <div className="flex items-center gap-2 font-medium text-ink">
-                <CheckCircle2 className="w-4 h-4 text-green-600" />
-                Replay completed successfully:
-              </div>
-              <div className="font-mono text-ink">
-                Processed <span className="font-semibold text-accent">{replayResult.processed}</span> decisions · Held{' '}
-                <span className="font-semibold text-amber-600">{replayResult.held_drafts}</span> drafts
-              </div>
-            </div>
-          )}
-        </Card>
-
-        {/* SECTION 3: GROUND-TRUTH BENCHMARK */}
-        <Card className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-            <div>
-              <h3 className="text-sm font-semibold text-ink flex items-center gap-2">
-                <BarChart2 className="w-4 h-4 text-accent" />
-                3. Ground-Truth Benchmark
-              </h3>
-              <p className="text-xs text-ink-muted mt-0.5">
-                Evaluate engine graph traversal, recipient inference, and redaction precision against oracle ground-truth.
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              <Segmented
-                value={benchmarkSplit}
-                onChange={(val) => setBenchmarkSplit(val as SplitType)}
-                options={[
-                  { value: 'dev', label: 'Dev split' },
-                  { value: 'holdout', label: 'Holdout' },
-                  { value: 'all', label: 'All' },
-                ]}
-              />
-              <Button
-                variant="primary"
-                loading={activeOp === 'benchmark'}
-                disabled={isBusy}
-                leadingIcon={<BarChart2 className="w-3.5 h-3.5" />}
-                onClick={handleBenchmarkClick}
-              >
-                Run Benchmark
-              </Button>
-            </div>
-          </div>
-
-          {benchmarkSplit === 'holdout' && (
-            <div className="flex items-start gap-2.5 p-3 rounded-md bg-amber-50/60 border border-amber-200 text-xs text-amber-900">
-              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-              <div>
-                <span className="font-semibold">Holdout Split Caution:</span> Running holdout evaluation records against
-                the hidden test set. Requires typed confirmation.
-              </div>
-            </div>
-          )}
-
-          {benchmarkError && <ErrorBanner error={benchmarkError} />}
-
-          {/* Benchmark Results Table */}
-          {benchmarkResult && (
-            <div className="pt-2 border-t border-hairline space-y-4">
-              <div className="flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-green-600" />
-                  <span className="font-medium text-ink">
-                    Benchmark Evaluation: Split <span className="font-mono font-semibold uppercase">{benchmarkResult.split}</span>
-                  </span>
-                </div>
-                <div className="font-mono text-ink-muted">
-                  Decisions Evaluated: <span className="font-semibold text-ink">{benchmarkResult.decisions}</span>
-                </div>
-              </div>
-
-              {/* Table */}
-              <div className="border border-hairline rounded-md overflow-hidden text-xs">
-                <table className="w-full border-collapse">
-                  <thead>
-                    <tr className="bg-canvas border-b border-hairline text-left text-ink-muted font-medium">
-                      <th className="py-2 px-3">Metric Category</th>
-                      <th className="py-2 px-3 text-right">Precision</th>
-                      <th className="py-2 px-3 text-right">Recall</th>
-                      <th className="py-2 px-3 text-right">F1 Score</th>
-                      <th className="py-2 px-3 w-40">F1 Visual</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-hairline">
-                    <tr>
-                      <td className="py-2.5 px-3 font-medium text-ink">Affected Work Items</td>
-                      <td className="py-2.5 px-3 text-right font-mono tabular-nums">
-                        {(benchmarkResult.affected_work.precision * 100).toFixed(1)}%
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-mono tabular-nums">
-                        {(benchmarkResult.affected_work.recall * 100).toFixed(1)}%
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-mono font-semibold tabular-nums text-ink">
-                        {(benchmarkResult.affected_work.f1 * 100).toFixed(1)}%
-                      </td>
-                      <td className="py-2.5 px-3">
-                        <div className="w-full bg-hairline rounded-full h-1.5 overflow-hidden">
-                          <div
-                            className={`h-full ${
-                              benchmarkResult.affected_work.f1 === 1.0 ? 'bg-green-600' : 'bg-accent'
-                            }`}
-                            style={{ width: `${Math.min(benchmarkResult.affected_work.f1 * 100, 100)}%` }}
-                          />
-                        </div>
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="py-2.5 px-3 font-medium text-ink">Recipient Inference</td>
-                      <td className="py-2.5 px-3 text-right font-mono tabular-nums">
-                        {(benchmarkResult.recipients.precision * 100).toFixed(1)}%
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-mono tabular-nums">
-                        {(benchmarkResult.recipients.recall * 100).toFixed(1)}%
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-mono font-semibold tabular-nums text-ink">
-                        {(benchmarkResult.recipients.f1 * 100).toFixed(1)}%
-                      </td>
-                      <td className="py-2.5 px-3">
-                        <div className="w-full bg-hairline rounded-full h-1.5 overflow-hidden">
-                          <div
-                            className={`h-full ${
-                              benchmarkResult.recipients.f1 === 1.0 ? 'bg-green-600' : 'bg-accent'
-                            }`}
-                            style={{ width: `${Math.min(benchmarkResult.recipients.f1 * 100, 100)}%` }}
-                          />
-                        </div>
-                      </td>
-                    </tr>
-                    <tr className="bg-canvas/50">
-                      <td className="py-2.5 px-3 font-medium text-ink" colSpan={2}>
-                        Redaction Accuracy
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-mono font-semibold tabular-nums text-ink" colSpan={2}>
-                        {benchmarkResult.redaction_correct} / {benchmarkResult.decisions}
-                      </td>
-                      <td className="py-2.5 px-3">
-                        <span className="font-mono text-[11px] text-ink-muted">
-                          {((benchmarkResult.redaction_correct / Math.max(benchmarkResult.decisions, 1)) * 100).toFixed(0)}%
-                        </span>
-                      </td>
-                    </tr>
-                    <tr className="bg-canvas/50">
-                      <td className="py-2.5 px-3 font-medium text-ink" colSpan={2}>
-                        Action Status Correct
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-mono font-semibold tabular-nums text-ink" colSpan={2}>
-                        {benchmarkResult.action_status_correct} / {benchmarkResult.decisions}
-                      </td>
-                      <td className="py-2.5 px-3">
-                        <span className="font-mono text-[11px] text-ink-muted">
-                          {((benchmarkResult.action_status_correct / Math.max(benchmarkResult.decisions, 1)) * 100).toFixed(0)}%
-                        </span>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Failures dropdown if any */}
-              {benchmarkResult.failures && benchmarkResult.failures.length > 0 && (
-                <div className="border border-hairline rounded-md">
-                  <button
-                    type="button"
-                    onClick={() => setShowFailures(!showFailures)}
-                    className="w-full px-3 py-2 text-left flex items-center justify-between text-xs font-medium text-ink hover:bg-canvas transition-colors"
-                  >
-                    <span className="flex items-center gap-1.5">
-                      {showFailures ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-                      Failures / Discrepancies ({benchmarkResult.failures.length})
-                    </span>
-                    <span className="text-[11px] text-ink-faint">Click to inspect</span>
-                  </button>
-                  {showFailures && (
-                    <div className="p-3 bg-canvas border-t border-hairline divide-y divide-hairline max-h-48 overflow-y-auto">
-                      {benchmarkResult.failures.map((f, i) => (
-                        <div key={i} className="py-1 text-xs font-mono text-ink-muted">
-                          {f}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-        </Card>
-
-        {/* SECTION 4: RESET STATE (DANGER) */}
-        <Card className="border-red-200 bg-red-50/10 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-            <div>
-              <h3 className="text-sm font-semibold text-red-900 flex items-center gap-2">
-                <ShieldAlert className="w-4 h-4 text-red-600" />
-                4. Reset Mutable State
-              </h3>
-              <p className="text-xs text-red-700/80 mt-0.5">
-                Clears computed ripples, generated action notifications, and demo decisions while preserving base org structures.
-              </p>
-            </div>
-            <Button
-              variant="danger"
-              disabled={isBusy}
-              leadingIcon={<RotateCcw className="w-3.5 h-3.5" />}
-              onClick={() => {
-                setResetError(null)
-                setShowResetDialog(true)
-              }}
-            >
-              Reset Mutable State...
-            </Button>
-          </div>
-          {resetError && <ErrorBanner error={resetError} />}
-        </Card>
-      </div>
-
-      {/* HOLDOUT CONFIRMATION DIALOG */}
-      <Dialog
-        open={pendingHoldoutAction !== null}
-        onOpenChange={(open) => {
-          if (!open) {
-            setPendingHoldoutAction(null)
-            setHoldoutInputText('')
-            setHoldoutError(null)
-          }
-        }}
-        title="Confirm Holdout Execution"
-        description="The holdout split is reserved for the final benchmark run. Replaying or benchmarking it early risks test set contamination."
-        confirmText="Execute Holdout Run"
-        cancelText="Cancel"
-        destructive={true}
-        onConfirm={handleHoldoutConfirm}
-      >
-        <div className="space-y-4 py-2">
-          <div className="p-3 rounded-md bg-amber-50 border border-amber-200 text-xs text-amber-900">
-            To proceed, type <span className="font-mono font-bold text-ink">HOLDOUT</span> below:
-          </div>
-          <div>
-            <label htmlFor={holdoutInputId} className="block text-xs font-medium text-ink-muted mb-1">
-              Confirmation Input
-            </label>
-            <input
-              id={holdoutInputId}
-              type="text"
-              value={holdoutInputText}
-              onChange={(e) => {
-                setHoldoutInputText(e.target.value)
-                setHoldoutError(null)
-              }}
-              placeholder="HOLDOUT"
-              className="w-full px-3 py-1.5 text-xs font-mono border border-hairline rounded-md bg-surface text-ink focus:outline-none focus:ring-2 focus:ring-accent"
-              autoFocus
-            />
-          </div>
-          {holdoutError && <p className="text-xs text-red-600">{holdoutError}</p>}
-        </div>
-      </Dialog>
-
-      {/* RESET CONFIRMATION DIALOG */}
-      <Dialog
-        open={showResetDialog}
-        onOpenChange={(open) => setShowResetDialog(open)}
-        title="Reset Derived State"
-        description="This will clear all computed impact graph ripples, dispatched notifications, review items, and UI-created decisions."
-        confirmText="Clear & Reset State"
-        cancelText="Cancel"
-        destructive={true}
-        loading={activeOp === 'reset'}
-        onConfirm={handleResetConfirm}
-      >
-        <div className="space-y-3 py-2 text-xs text-ink-muted">
-          <div className="rounded-md bg-canvas border border-hairline p-3 space-y-1.5">
-            <div className="font-medium text-ink">What is cleared:</div>
-            <ul className="list-disc list-inside space-y-0.5 text-ink-muted">
-              <li>All derived impact propagation trees</li>
-              <li>Generated action notifications and status transitions</li>
-              <li>UI-created draft decisions and pending reviews</li>
-              <li>Audit event trail and sequence numbering</li>
-            </ul>
-          </div>
-          <div className="rounded-md bg-canvas border border-hairline p-3 space-y-1.5">
-            <div className="font-medium text-ink">What is preserved:</div>
-            <ul className="list-disc list-inside space-y-0.5 text-ink-muted">
-              <li>Imported baseline organizational hierarchy (30 employees)</li>
-              <li>Program graph topologies (12 programs, 120 work items)</li>
-            </ul>
-          </div>
-        </div>
-      </Dialog>
-    </Page>
-  )
+  return <div className="mx-auto max-w-[1200px] space-y-5 px-4 py-6 sm:px-6">
+    <div><h1 className="text-2xl font-semibold text-ws-900">Admin &amp; Jury</h1><p className="mt-1 text-sm text-ws-500">Explicit controls for importing, replay, reset, benchmark and jury runs.</p><p className="mt-1 text-xs text-ws-500">Signed in as {user?.employee_id}. Admin gating is a UI guard; the backend does not enforce this role boundary.</p></div>
+    {error && <p role="alert" className="whitespace-pre-wrap rounded-lg border border-danger-200 bg-danger-50 p-3 text-sm text-danger-700">{error}</p>}
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Card className="space-y-3"><h2 className="font-semibold">Import workbook</h2><p className="text-sm text-ws-500">Use the bundled workbook or choose an .xlsx file.</p><input ref={fileRef} type="file" accept=".xlsx" aria-label="Workbook file" /><Button size="sm" onClick={() => { setOperation({ kind: 'import', file: fileRef.current?.files?.[0] }); setConfirmText('') }}>Import workbook</Button>{importResult && <div><p className="font-medium">Counts</p>{Object.entries(importResult.counts).map(([key, count]) => <p key={key} className="text-sm">{key}: {count}</p>)}<p className="mt-2 font-medium">Issues</p>{importResult.issues.map((issue, i) => <p key={`${issue.code}-${i}`} className="text-xs">{issue.severity} · {issue.code} · {issue.message}</p>)}</div>}</Card>
+      <Card className="space-y-3"><h2 className="font-semibold">Replay</h2><p className="text-sm text-ws-500">Default is all. Replay all includes holdout decisions.</p><select className={inputClass} value={replaySplit} onChange={(e) => setReplaySplit(e.target.value as typeof replaySplit)}><option value="all">All</option><option value="dev">Dev</option><option value="holdout">Holdout</option></select><Button size="sm" variant="secondary" onClick={() => { setOperation({ kind: 'replay', split: replaySplit }); setConfirmText('') }}>Confirm replay…</Button>{replayResult && <p className="text-sm">{replayResult.processed} processed · {replayResult.held_drafts} held drafts</p>}</Card>
+      <Card className="space-y-3"><h2 className="font-semibold">Reset</h2><p className="text-sm text-ws-500">Clears derived state, decisions and notifications. This action cannot be undone.</p><Button size="sm" variant="danger" onClick={() => { setOperation({ kind: 'reset' }); setConfirmText('') }}>Reset…</Button></Card>
+      <Card className="space-y-3"><h2 className="font-semibold">Benchmark</h2><p className="text-sm text-ws-500">Run dev or all. Holdout is final-run only and must be run once.</p><select className={inputClass} value={benchmarkSplit} onChange={(e) => setBenchmarkSplit(e.target.value as typeof benchmarkSplit)}><option value="dev">Dev</option><option value="all">All</option><option value="holdout">Holdout · final-run only</option></select><Button size="sm" variant="secondary" onClick={() => { setOperation({ kind: 'benchmark', split: benchmarkSplit }); setConfirmText('') }}>Run benchmark…</Button>{benchmarkResult && <div className="overflow-x-auto text-sm"><p>{benchmarkResult.split} · {benchmarkResult.decisions} decisions</p><table className="mt-2 w-full text-left"><thead><tr><th>Measure</th><th>Precision</th><th>Recall</th><th>F1</th></tr></thead><tbody>{benchmarkRows.map(([label, score]) => <tr key={label}><td>{label}</td><td>{score.precision}</td><td>{score.recall}</td><td>{score.f1}</td></tr>)}</tbody></table><p>Redaction correct: {benchmarkResult.redaction_correct} · Action status correct: {benchmarkResult.action_status_correct}</p>{benchmarkResult.failures.map((failure) => <p key={failure} className="text-xs text-danger-700">{failure}</p>)}</div>}</Card>
+    </div>
+    <Card className="space-y-3"><h2 className="font-semibold">Jury runner</h2><p className="text-sm text-ws-500">Run explicit decision rows. The server may create or process records; use a throwaway database for evaluation.</p><textarea className="min-h-28 w-full rounded-lg border border-ws-200 p-3 font-mono text-xs" aria-label="Jury rows as JSON or CSV" placeholder={'[{"decision_id":"..."}] or CSV with a header row'} value={juryText} onChange={(e) => setJuryText(e.target.value)} /><textarea className="min-h-20 w-full rounded-lg border border-ws-200 p-3 font-mono text-xs" aria-label="Optional jury key JSON" placeholder="Optional score key JSON" value={juryKeyText} onChange={(e) => setJuryKeyText(e.target.value)} /><Button size="sm" onClick={startJury}>Run jury…</Button>{juryResult && <div className="space-y-2"><p className="font-medium">Jury response</p><pre className="max-h-80 overflow-auto rounded-lg bg-ws-50 p-3 text-xs">{JSON.stringify(juryResult, null, 2)}</pre>{typeof juryResult.csv === 'string' && <a className="text-sm text-brand-700 underline" href={URL.createObjectURL(new Blob([juryResult.csv], { type: 'text/csv' }))} download="jury-results.csv">Download CSV</a>}</div>}</Card>
+    <Card className="space-y-3"><h2 className="font-semibold">System</h2><p className="text-sm">API base: {import.meta.env.VITE_API_URL || 'http://localhost:8000'}</p><p className="text-sm">Health: {healthError ? `Unavailable: ${healthError.message}` : health?.ok ? 'OK' : 'Loading'}</p><p className="text-sm">Organization: {org?.employees ?? '—'} employees · {org?.work_items ?? '—'} work items · {org?.decisions ?? '—'} decisions</p><Button size="sm" variant="secondary" onClick={() => void reloadHealth()}>Refresh health</Button><label className="ml-3 inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={mockMode} onChange={(e) => { setMockMode(e.target.checked); setMockModeState(e.target.checked); void mutate(() => true) }} />Mock mode</label></Card>
+    <Modal open={Boolean(operation)} onClose={() => { if (!busy) { setOperation(null); setConfirmText('') } }} title="Confirm operation" footer={<><Button variant="secondary" disabled={busy} onClick={() => setOperation(null)}>Cancel</Button><Button variant={operation?.kind === 'reset' ? 'danger' : 'primary'} loading={busy} disabled={confirmText !== requiredText} onClick={() => void execute()}>Confirm</Button></>}><div className="space-y-3"><p className="text-sm">{operation?.kind === 'replay' ? `Replay ${operation.split}. All includes holdout decisions.` : operation?.kind === 'benchmark' && operation.split === 'holdout' ? 'Final-run only — it must be run once.' : operation?.kind === 'reset' ? 'This clears derived state, decisions and notifications.' : operation?.kind === 'jury' ? `${operation.rows.length} jury rows may create or process decision records.` : 'This operation changes backend data.'}</p><label className="block text-sm">Type <strong>{requiredText}</strong> to continue<input autoFocus className="mt-1 w-full rounded-lg border border-ws-200 px-3 py-2" value={confirmText} onChange={(e) => setConfirmText(e.target.value)} /></label></div></Modal>
+  </div>
 }

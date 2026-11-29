@@ -12,6 +12,7 @@ import type {
   AuditEvent,
   BenchmarkResult,
   Clearance,
+  CreateDecisionRequest,
 } from '@/types'
 
 // Static imports from fixtures
@@ -47,8 +48,8 @@ import interpretNeedsClarificationFixture from '@fixtures/interpret_needs_clarif
  * getEmployees              | employees.json
  * getOrgSummary             | org_summary.json
  * getDashboard              | dashboard.json
- * importWorkbook            | import_report.json + synthetic ok/counts
- * replay                    | synthetic { processed: 54, held_drafts: 6 }
+ * importWorkbook            | import_report.json fixture
+ * replay                    | fixed { processed: 54, held_drafts: 6 } mock response
  * reset                     | { ok: true }
  * interpret                 | interpret_ok.json (or error_needs_clarification.json if triggered)
  * createDecision            | decision_detail_draft_created.json
@@ -85,16 +86,7 @@ export function getMockDashboard(): DashboardCounts {
 }
 
 export function getMockImportReport(): { ok: boolean; counts: Record<string, number>; issues: Issue[] } {
-  return {
-    ok: true,
-    counts: {
-      employees: 30,
-      work_items: 120,
-      dependencies: 132,
-      decisions: 60,
-    },
-    issues: deepClone(importReportFixture) as unknown as Issue[],
-  }
+  return deepClone(importReportFixture) as { ok: boolean; counts: Record<string, number>; issues: Issue[] }
 }
 
 export function getMockReplay(): { processed: number; held_drafts: number } {
@@ -108,36 +100,22 @@ export function getMockInterpret(text?: string): InterpretResult {
   return deepClone(interpretOkFixture) as unknown as InterpretResult
 }
 
-export function getMockCreateDecision(req?: any): DecisionDetail {
-  const base = deepClone(decisionDetailDraftCreatedFixture) as unknown as DecisionDetail
+export function getMockCreateDecision(req?: Partial<CreateDecisionRequest>): DecisionDetail {
+  const base = deepClone(decisionDetailDraftCreatedFixture) as Record<string, unknown>
   if (req) {
-    if (req.text) base.decision.decision_text = req.text
-    if (req.visibility) base.decision.visibility = req.visibility
-    if (req.program_id) base.decision.program_id = req.program_id
-    if (req.root_work_id) base.decision.root_work_id = req.root_work_id
-    if (req.decision_type) base.decision.decision_type = req.decision_type
-    if (req.reverses_id) base.decision.reverses_id = req.reverses_id
+    if (req.text) base.decision_text = req.text
+    if (req.visibility) base.visibility = req.visibility
+    if (req.program_id) base.program_id = req.program_id
+    if (req.root_work_id) base.root_work_id = req.root_work_id
+    if (req.decision_type) base.decision_type = req.decision_type
+    if (req.reverses_id) base.reverses_id = req.reverses_id
   }
-  return base
+  return base as unknown as DecisionDetail
 }
 
 export function getMockDecisions(clearance: Clearance = 'Internal'): DecisionSummary[] {
-  const list = deepClone(decisionsListAsE012Fixture) as unknown as DecisionSummary[]
-  if (clearance === 'Confidential') {
-    return list.map((d) => {
-      // Un-redact if viewer has confidential clearance
-      if (d.text === 'Confidential decision') {
-        return {
-          ...d,
-          text: `${d.decision_type}: Deliverable for ${d.program_id}; confidential parameters applied.`,
-          decider_id: 'E030',
-          root_work_id: 'W071',
-        }
-      }
-      return d
-    })
-  }
-  return list
+  void clearance
+  return deepClone(decisionsListAsE012Fixture) as unknown as DecisionSummary[]
 }
 
 export function getMockDecision(id: string, clearance: Clearance = 'Internal'): DecisionDetail {

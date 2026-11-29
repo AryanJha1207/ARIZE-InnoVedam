@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { api, setClientUser, getClientUserId, ApiError, setMockMode } from './client'
 
 describe('API Client & Mock Mode', () => {
@@ -60,5 +60,28 @@ describe('API Client & Mock Mode', () => {
     const res = await api.transition('N0001', { to: 'Acknowledged' })
     expect(res).toBeDefined()
     expect(res.status).toBe('Acknowledged')
+  })
+
+  it('sends the backend resolve field as action', async () => {
+    setMockMode(false)
+    const response = { notification_id: 'N1', decision_id: 'D1', recipient_id: 'E030', kind: 'action', work_ids: [], status: 'Withdrawn', redacted: false, content: {}, supersedes_id: null }
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(response), { status: 200 }))
+    await api.resolveReview('N1', { action: 'withdraw', note: 'No longer needed' })
+    const request = fetchMock.mock.calls[0][1]
+    expect(JSON.parse(String(request?.body))).toEqual({ action: 'withdraw', note: 'No longer needed' })
+    fetchMock.mockRestore()
+  })
+
+  it('posts jury rows and optional key using the backend request shape', async () => {
+    setMockMode(false)
+    const result = { results: [], issues: [], csv: '', score: null }
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(result), { status: 200 }))
+    try {
+      await expect(api.runJury({ rows: [{ decision_id: 'D1' }], key: { D1: {} } })).resolves.toEqual(result)
+      expect(fetchMock.mock.calls[0][0]).toContain('/api/jury/run')
+      expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'POST', body: JSON.stringify({ rows: [{ decision_id: 'D1' }], key: { D1: {} } }) })
+    } finally {
+      fetchMock.mockRestore()
+    }
   })
 })

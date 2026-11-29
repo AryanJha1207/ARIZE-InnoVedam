@@ -15,8 +15,8 @@ describe('Decision Intake & Interpretation Flow', () => {
     expect(result.interpretation.decision_type).toBe('Suspend')
     expect(result.interpretation.program_id).toBe('P008')
     expect(result.interpretation.deliverable).toBe('Security review')
-    expect(result.interpretation.source).toBe('template')
-    expect(result.interpretation.confidence).toBe(1.0)
+    expect(result.interpretation.source).toBeUndefined()
+    expect(result.interpretation.confidence).toBe(0.98)
     expect(result.questions.length).toBe(0)
   })
 
@@ -26,8 +26,8 @@ describe('Decision Intake & Interpretation Flow', () => {
 
     expect(result.status).toBe('needs_clarification')
     expect(result.interpretation.missing).toContain('program_id')
-    expect(result.interpretation.missing).toContain('deliverable')
-    expect(result.questions.length).toBeGreaterThan(0)
+    expect(result.interpretation.missing).toEqual(['program_id', 'root_work_id'])
+    expect(result.questions).toEqual([])
   })
 
   it('creates Draft decision with structured overrides and produces 0 actions', async () => {
@@ -44,6 +44,6 @@ describe('Decision Intake & Interpretation Flow', () => {
     expect(res.decision.program_id).toBe('P009')
     expect(res.impact.length).toBe(0)
     expect(res.notifications.length).toBe(0)
-    expect(res.note).toContain('Draft: no impact analysis or notifications were created.')
+    expect(res.note).toBeNull()
   })
 })

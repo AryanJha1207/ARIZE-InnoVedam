@@ -1,20 +1,23 @@
 import React from 'react'
+import useSWR from 'swr'
 import { Outlet, useLocation } from 'react-router'
 import { LayoutProvider, useLayout } from '@/context/layout'
 import { RippleToastProvider } from '@/context/toast'
 import { RippleSettingsProvider } from '@/context/settings'
-import { RippleStoreProvider } from '@/context/rippleStore'
 import { BrandIntro, PageTransition } from '@/components/ui/Motion'
 import { Sidebar } from './Sidebar'
 import { TopNav } from './TopNav'
 import { NotificationPanel } from './NotificationPanel'
 import { SearchOverlay } from './SearchOverlay'
 import { cn } from '@/lib/cn'
+import { api } from '@/api/client'
+import { ErrorBanner } from '@/components/common'
 
 /* Inner layout – uses layout context */
 const AppLayout: React.FC = () => {
   const { sidebarCollapsed } = useLayout()
   const location = useLocation()
+  const { error: healthError, mutate: retryHealth } = useSWR('api-health', () => api.getHealth(), { refreshInterval: 30000 })
 
   return (
     <div className="ripple-shell flex h-screen bg-ws-50 overflow-hidden">
@@ -35,6 +38,8 @@ const AppLayout: React.FC = () => {
       >
         {/* Top navigation bar */}
         <TopNav />
+
+        {healthError && <div className="px-4 pt-3"><ErrorBanner error={healthError} onRetry={() => retryHealth()} /></div>}
 
         {/* Page content */}
         <main
@@ -59,12 +64,10 @@ const AppLayout: React.FC = () => {
 /* Exported shell – wraps with providers */
 export const AppShell: React.FC = () => (
   <RippleSettingsProvider>
-    <RippleStoreProvider>
-      <RippleToastProvider>
-        <LayoutProvider>
-          <AppLayout />
-        </LayoutProvider>
-      </RippleToastProvider>
-    </RippleStoreProvider>
+    <RippleToastProvider>
+      <LayoutProvider>
+        <AppLayout />
+      </LayoutProvider>
+    </RippleToastProvider>
   </RippleSettingsProvider>
 )

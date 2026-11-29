@@ -1,211 +1,100 @@
-import React, { useState, useMemo } from 'react'
-import { useNavigate } from 'react-router'
+import React, { useMemo, useState } from 'react'
+import useSWR, { useSWRConfig } from 'swr'
+import { Link } from 'react-router'
+import { api, ApiError } from '@/api/client'
+import { useNotifications, useDecisions } from '@/state/hooks'
+import { useSession } from '@/state/user'
+import { deriveSession, allowedTransitions } from '@/lib/roles'
+import { explainError, fetchReviewQueueItems, reviewableDecisions } from '@/state/actions'
+import { Button } from '@/components/ui/Button'
+import { Drawer } from '@/components/ui/Drawer'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { Redacted } from '@/components/ui/Redacted'
+import { StatusBadge } from '@/components/ui/StatusBadge'
 import { useRippleToast } from '@/context/toast'
-import { useRippleStore } from '@/context/rippleStore'
-import {
-  DEFAULT_PREFERENCES,
-  type NotificationRecord,
-  type NotificationPreferences,
-} from './data'
-import { NotificationsHeader } from './components/NotificationsHeader'
-import { NotificationSummaryCards } from './components/NotificationSummaryCards'
-import {
-  NotificationFilters,
-  type NotificationFilterState,
-} from './components/NotificationFilters'
-import { NotificationList } from './components/NotificationList'
-import { NotificationDetailDrawer } from './components/NotificationDetailDrawer'
-import { PreferencesModal } from './components/PreferencesModal'
+import type { DecisionSummary, Notification } from '@/types'
 
-const PREFS_STORAGE_KEY = 'ripple_notification_prefs'
+const tabs = [
+  ['All', 'all'], ['Needs action', 'Pending'], ['In progress', 'inprogress'], ['Blocked', 'Blocked'],
+  ['Corrections', 'correction'], ['Needs review', 'ReviewRequired'], ['Closed', 'closed'], ['Review queue', 'review-queue'],
+] as const
 
-const DEFAULT_FILTERS: NotificationFilterState = {
-  category: 'all',
-  search: '',
-  priority: 'all',
-  readStatus: 'all',
-  ackStatus: 'all',
-  sort: 'newest',
-}
-
-function loadPreferences(): NotificationPreferences {
-  try {
-    const raw = localStorage.getItem(PREFS_STORAGE_KEY)
-    if (!raw) return DEFAULT_PREFERENCES
-    return { ...DEFAULT_PREFERENCES, ...JSON.parse(raw) }
-  } catch {
-    return DEFAULT_PREFERENCES
-  }
+function NotificationRow({ item, onOpen, selected, onSelect, canSelect }: { item: Notification; onOpen: () => void; selected: boolean; onSelect: () => void; canSelect: boolean }) {
+  return <div className="flex items-start gap-3 border-b border-ws-100 p-3 hover:bg-ws-50">
+    {canSelect && <input type="checkbox" aria-label={`Select ${item.notification_id}`} checked={selected} onChange={onSelect} />}
+    <button className="min-w-0 flex-1 text-left" onClick={onOpen}><div className="flex flex-wrap items-center gap-2"><strong>{item.notification_id}</strong><StatusBadge>{item.status}</StatusBadge><span className="rounded-full bg-ws-100 px-2 py-0.5 text-xs">{item.kind}</span>{item.content.redacted && <span className="rounded-full bg-warning-100 px-2 py-0.5 text-xs">Redacted</span>}</div><p className="mt-1 truncate text-sm text-ws-700">{item.content.redacted ? item.content.safe_context ?? 'Restricted notification' : item.content.message ?? `Decision ${item.decision_id}`}</p><p className="mt-1 text-xs text-ws-500">Decision {item.decision_id} · {(item.content.your_items ?? []).map((x) => `${x.work_id} · ${x.deliverable} · ${x.due_date}`).join(' / ') || item.work_ids.join(', ')} · {item.created_at ?? ''}</p></button>
+  </div>
 }
 
 const Notifications: React.FC = () => {
-  const navigate = useNavigate()
-  const toast = useRippleToast()
-  const {
-    notifications,
-    markNotificationRead,
-    markAllNotificationsRead,
-    acknowledgeNotification,
-  } = useRippleStore()
-
-  const [filters, setFilters] = useState<NotificationFilterState>(DEFAULT_FILTERS)
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const { user, employees } = useSession()
+  const { data: notifications = [], error, isLoading } = useNotifications({ mine: true })
+  const { data: decisions = [] } = useDecisions()
+  const { data: reviewDecisions = [] } = useReviewTargets(decisions, user, employees)
+  const [tab, setTab] = useState('all')
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [detailId, setDetailId] = useState<string | null>(null)
-  const [prefsOpen, setPrefsOpen] = useState(false)
-  const [preferences, setPreferences] = useState<NotificationPreferences>(loadPreferences)
-  const [confirmMarkAllOpen, setConfirmMarkAllOpen] = useState(false)
+  const [blockNote, setBlockNote] = useState('')
+  const [pendingResolve, setPendingResolve] = useState<{ item: Notification; action: 'withdraw' | 'compensated' } | null>(null)
+  const [resolveNote, setResolveNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const { mutate } = useSWRConfig()
+  const toast = useRippleToast()
+  const all = useMemo(() => tab === 'review-queue' ? reviewDecisions : notifications, [tab, reviewDecisions, notifications])
+  const visible = useMemo(() => all.filter((n) => {
+    if (tab === 'all' || tab === 'review-queue') return true
+    if (tab === 'inprogress') return n.status === 'Acknowledged' || n.status === 'InProgress'
+    if (tab === 'closed') return n.status === 'Completed' || n.status === 'Withdrawn'
+    if (tab === 'correction') return n.kind === 'correction'
+    return n.status === tab
+  }).sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '')), [all, tab])
+  const detail = visible.find((n) => n.notification_id === detailId) ?? notifications.find((n) => n.notification_id === detailId) ?? reviewDecisions.find((n) => n.notification_id === detailId)
+  const unreadCount = notifications.filter((n) => n.status === 'Pending').length
+  const counts = new Map<string, number>([['all', notifications.length], ['Pending', unreadCount], ['inprogress', notifications.filter((n) => n.status === 'Acknowledged' || n.status === 'InProgress').length], ['Blocked', notifications.filter((n) => n.status === 'Blocked').length], ['correction', notifications.filter((n) => n.kind === 'correction').length], ['ReviewRequired', notifications.filter((n) => n.status === 'ReviewRequired').length], ['closed', notifications.filter((n) => n.status === 'Completed' || n.status === 'Withdrawn').length], ['review-queue', reviewDecisions.length]])
 
-  const unreadCount = useMemo(
-    () => notifications.filter((n) => !n.read).length,
-    [notifications]
-  )
-
-  const activeDetail = useMemo(
-    () => notifications.find((n) => n.id === detailId) ?? null,
-    [notifications, detailId]
-  )
-
-  const filteredNotifications = useMemo(() => {
-    const q = filters.search.trim().toLowerCase()
-
-    const list = notifications.filter((n) => {
-      if (filters.category === 'unread' && n.read) return false
-      if (filters.category === 'acknowledgement' && n.acknowledgementStatus === 'not_required')
-        return false
-      if (
-        filters.category !== 'all' &&
-        filters.category !== 'unread' &&
-        filters.category !== 'acknowledgement' &&
-        n.category !== filters.category
-      ) {
-        return false
-      }
-
-      if (q) {
-        const match =
-          n.title.toLowerCase().includes(q) ||
-          n.shortDescription.toLowerCase().includes(q) ||
-          (n.relatedDecisionId ?? '').toLowerCase().includes(q)
-        if (!match) return false
-      }
-
-      if (filters.priority !== 'all' && n.priority !== filters.priority) return false
-      if (filters.readStatus === 'unread' && n.read) return false
-      if (filters.readStatus === 'read' && !n.read) return false
-      if (filters.ackStatus !== 'all' && n.acknowledgementStatus !== filters.ackStatus)
-        return false
-
-      return true
-    })
-
-    return [...list].sort((a, b) => {
-      const cmp = a.timestamp.localeCompare(b.timestamp)
-      return filters.sort === 'newest' ? -cmp : cmp
-    })
-  }, [notifications, filters])
-
-  const handleToggleSelect = (id: string) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
+  const refresh = () => mutate(() => true)
+  const transition = async (item: Notification, to: 'Acknowledged' | 'InProgress' | 'Completed' | 'Blocked') => {
+    if (to === 'Blocked' && !blockNote.trim()) { toast.warning('Add a note', 'A reason is required when blocking an item.'); return }
+    setBusy(true)
+    try { await api.transition(item.notification_id, { to, note: to === 'Blocked' ? blockNote : undefined }); setBlockNote(''); await refresh(); toast.success('Action updated', `${item.notification_id} is now ${to}.`) }
+    catch (e) { toast.error('Action failed', explainError(e instanceof ApiError ? e : new Error(String(e)))) }
+    finally { setBusy(false) }
   }
-
-  const handleMarkOneRead = (n: NotificationRecord) => {
-    markNotificationRead(n.id)
-    toast.success('Marked as read', n.title)
-  }
-
-  const handleAcknowledge = (n: NotificationRecord) => {
-    acknowledgeNotification(n.id)
-    toast.success('Notification acknowledged', `${n.id} confirmed and recorded.`)
-  }
-
-  const handleMarkSelectedRead = () => {
-    if (selectedIds.size === 0) return
-    const count = selectedIds.size
-    selectedIds.forEach((id) => markNotificationRead(id))
-    setSelectedIds(new Set())
-    toast.success('Marked as read', `${count} selected notifications marked as read.`)
-  }
-
-  const handleConfirmMarkAllRead = () => {
-    markAllNotificationsRead()
-    setSelectedIds(new Set())
-    setConfirmMarkAllOpen(false)
-    toast.success('All caught up', 'All notifications marked as read.')
-  }
-
-  const handleSavePreferences = (next: NotificationPreferences) => {
-    setPreferences(next)
-    try {
-      localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(next))
-    } catch {
-      // ignore storage errors
+  const bulkAcknowledge = async () => {
+    setBusy(true); let succeeded = 0; const failures: string[] = []
+    for (const id of selectedIds) {
+      try { await api.transition(id, { to: 'Acknowledged' }); succeeded++ }
+      catch (e) { failures.push(`${id}: ${explainError(e instanceof ApiError ? e : new Error(String(e)))}`) }
     }
-    toast.success('Preferences saved', 'Your notification preferences have been updated.')
+    await refresh(); setSelectedIds([]); setBusy(false)
+    toast.info('Bulk acknowledgement finished', `${succeeded} acknowledged${failures.length ? ` · ${failures.length} failed` : ''}${failures.length ? `\n${failures.join('\n')}` : ''}`)
   }
+  const confirmResolve = async () => {
+    if (!pendingResolve) return
+    setBusy(true)
+    try { await api.resolveReview(pendingResolve.item.notification_id, { action: pendingResolve.action, note: resolveNote || undefined }); await refresh(); toast.success('Review resolved', pendingResolve.item.notification_id) }
+    catch (e) { toast.error('Could not resolve review', explainError(e instanceof ApiError ? e : new Error(String(e)))) }
+    finally { setBusy(false); setPendingResolve(null); setResolveNote('') }
+  }
+  const canAct = Boolean(user && detail?.recipient_id === user.employee_id && tab !== 'review-queue')
 
-  return (
-    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6">
-      <NotificationsHeader
-        unreadCount={unreadCount}
-        onMarkAllRead={() => setConfirmMarkAllOpen(true)}
-        onOpenPreferences={() => setPrefsOpen(true)}
-      />
+  return <div className="mx-auto max-w-[1440px] space-y-5 px-4 py-6 sm:px-6">
+    <div className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-2xl font-semibold text-ws-900">Notifications</h1><p className="mt-1 text-sm text-ws-500">Pending items need action; the server does not track read state.</p></div>{selectedIds.length > 0 && <Button size="sm" loading={busy} onClick={bulkAcknowledge}>Acknowledge selected ({selectedIds.length})</Button>}</div>
+    <div className="grid gap-3 sm:grid-cols-4">{[['Pending', unreadCount], ['In progress', counts.get('inprogress')], ['Blocked', counts.get('Blocked')], ['Review required', counts.get('ReviewRequired')]].map(([name, count]) => <div key={name} className="rounded-xl border border-ws-200 bg-white p-4"><p className="text-xs text-ws-500">{name}</p><strong className="text-2xl">{count}</strong></div>)}</div>
+    <section className="overflow-hidden rounded-xl border border-ws-200 bg-white"><div className="flex flex-wrap gap-1 border-b border-ws-200 p-2">{tabs.map(([label, key]) => <button key={key} className={`rounded-lg px-3 py-2 text-sm ${tab === key ? 'bg-brand-100 font-semibold text-brand-700' : 'text-ws-600 hover:bg-ws-50'}`} onClick={() => setTab(key)}>{label} <span className="text-xs">{counts.get(key) ?? 0}</span></button>)}</div>
+      {error && <p role="alert" className="p-4 text-sm text-danger-700">{error.message}</p>}{isLoading ? <p className="p-8 text-center text-sm text-ws-500">Loading notifications…</p> : visible.map((item) => <NotificationRow key={item.notification_id} item={item} onOpen={() => setDetailId(item.notification_id)} selected={selectedIds.includes(item.notification_id)} onSelect={() => setSelectedIds((old) => old.includes(item.notification_id) ? old.filter((id) => id !== item.notification_id) : [...old, item.notification_id])} canSelect={tab !== 'review-queue' && item.status === 'Pending'} />)}{!isLoading && visible.length === 0 && <p className="p-10 text-center text-sm text-ws-500">No notifications in this view.</p>}</section>
+    <Drawer open={Boolean(detail)} onClose={() => setDetailId(null)} title={detail?.notification_id} subtitle={detail ? `Decision ${detail.decision_id} · ${detail.kind}` : undefined} width="max-w-xl">
+      {detail && <div className="space-y-4"><div className="flex gap-2"><StatusBadge>{detail.status}</StatusBadge>{detail.content.redacted && <span className="rounded-full bg-warning-100 px-2 py-1 text-xs">Redacted</span>}</div><p className="whitespace-pre-wrap text-sm">{detail.content.redacted ? <Redacted /> : detail.content.message ?? detail.content.safe_context ?? 'No message returned.'}</p>{detail.content.redacted && detail.content.safe_context && <p className="text-sm text-ws-600">{detail.content.safe_context}</p>}<div><h3 className="font-medium">Your items</h3>{(detail.content.your_items ?? []).map((item) => <p key={item.work_id} className="border-b border-ws-100 py-2 text-sm">{item.work_id} · {item.deliverable} · due {item.due_date}</p>)}</div><div><h3 className="font-medium">History</h3>{(detail.history ?? []).map((event, i) => <p key={i} className="border-l-2 border-ws-200 py-1 pl-3 text-xs">{typeof event === 'string' ? event : JSON.stringify(event)}</p>)}</div>{detail.supersedes_id && <p className="text-sm">Corrects {detail.supersedes_id}</p>}<div className="flex flex-wrap gap-2"><Link className="text-sm text-brand-700 underline" to={`/decisions?decision=${encodeURIComponent(detail.decision_id)}`}>Open decision</Link>{detail.content.your_items?.[0] && <Link className="text-sm text-brand-700 underline" to={`/my-tasks?task=${encodeURIComponent(detail.notification_id)}`}>Open task</Link>}</div>{canAct && allowedTransitions(detail.status).length > 0 && <div className="space-y-2 border-t border-ws-200 pt-4"><p className="font-medium">Update action</p>{allowedTransitions(detail.status).includes('Blocked') && <textarea aria-label="Block note" className="w-full rounded-lg border border-ws-200 p-2 text-sm" placeholder="Reason required to block" value={blockNote} onChange={(e) => setBlockNote(e.target.value)} />}{allowedTransitions(detail.status).map((next) => <Button key={next} size="sm" variant={next === 'Blocked' ? 'danger' : 'primary'} disabled={busy} onClick={() => void transition(detail, next as 'Acknowledged' | 'InProgress' | 'Completed' | 'Blocked')}>{next === 'InProgress' ? 'Start' : next === 'Completed' ? 'Complete' : next === 'Acknowledged' ? 'Acknowledge' : 'Block'}</Button>)}</div>}{tab === 'review-queue' && user?.employee_id !== detail.recipient_id && <div className="space-y-2 border-t border-ws-200 pt-4"><label className="block text-sm">Resolution note<textarea className="mt-1 w-full rounded border border-ws-200 p-2" value={resolveNote} onChange={(e) => setResolveNote(e.target.value)} /></label><div className="flex gap-2"><Button size="sm" variant="danger" onClick={() => setPendingResolve({ item: detail, action: 'withdraw' })}>Withdraw</Button><Button size="sm" onClick={() => setPendingResolve({ item: detail, action: 'compensated' })}>Mark compensated</Button></div></div>}</div>}
+    </Drawer>
+    <ConfirmDialog open={Boolean(pendingResolve)} onClose={() => setPendingResolve(null)} onConfirm={() => void confirmResolve()} title={pendingResolve?.action === 'withdraw' ? 'Withdraw this action?' : 'Mark this action compensated?'} message="This resolves a review-required notification on the server." confirmLabel="Resolve" danger loading={busy} />
+  </div>
+}
 
-      <NotificationSummaryCards notifications={notifications} />
-
-      <NotificationFilters
-        notifications={notifications}
-        filters={filters}
-        selectedCount={selectedIds.size}
-        onChange={setFilters}
-        onClearFilters={() => setFilters(DEFAULT_FILTERS)}
-        onMarkSelectedRead={handleMarkSelectedRead}
-        onClearSelection={() => setSelectedIds(new Set())}
-      />
-
-      <NotificationList
-        notifications={filteredNotifications}
-        selectedIds={selectedIds}
-        onToggleSelect={handleToggleSelect}
-        onOpenDetail={(n) => setDetailId(n.id)}
-        onAcknowledge={handleAcknowledge}
-        onClearFilters={() => setFilters(DEFAULT_FILTERS)}
-      />
-
-      <NotificationDetailDrawer
-        notification={activeDetail}
-        onClose={() => setDetailId(null)}
-        onMarkRead={handleMarkOneRead}
-        onAcknowledge={handleAcknowledge}
-        onOpenDecision={(decisionId) =>
-          navigate(`/decisions?decision=${encodeURIComponent(decisionId)}`)
-        }
-        onOpenTask={(taskId) => navigate(`/my-tasks?task=${encodeURIComponent(taskId)}`)}
-      />
-
-      <PreferencesModal
-        open={prefsOpen}
-        preferences={preferences}
-        onClose={() => setPrefsOpen(false)}
-        onSave={handleSavePreferences}
-      />
-
-      <ConfirmDialog
-        open={confirmMarkAllOpen}
-        onClose={() => setConfirmMarkAllOpen(false)}
-        onConfirm={handleConfirmMarkAllRead}
-        title="Mark All Notifications as Read?"
-        message={`This will mark all ${unreadCount} unread notifications as read.`}
-        confirmLabel="Mark All as Read"
-      />
-    </div>
-  )
+function useReviewTargets(decisions: DecisionSummary[] | undefined, user: ReturnType<typeof useSession>['user'], employees: ReturnType<typeof useSession>['employees']) {
+  const targets = useMemo(() => reviewableDecisions(decisions ?? [], deriveSession(user, employees)), [decisions, user, employees])
+  return useSWR<Notification[]>(targets.length ? ['review-queue', user?.employee_id, targets.map((d) => d.decision_id).join(',')] : null, async () => {
+    return fetchReviewQueueItems(decisions ?? [], deriveSession(user, employees), (decisionId) => api.listNotifications({ mine: false, decision_id: decisionId, status: 'ReviewRequired' }))
+  })
 }
 
 export default Notifications
