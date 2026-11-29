@@ -29,6 +29,7 @@ const PAGE_TITLES: Record<string, { title: string; breadcrumb: string[] }> = {
   '/access-control':  { title: 'Access Control',     breadcrumb: ['RIPPLE', 'Access Control'] },
   '/audit-history':   { title: 'Audit History',      breadcrumb: ['RIPPLE', 'Audit History'] },
   '/settings':        { title: 'Settings',           breadcrumb: ['RIPPLE', 'Settings'] },
+  '/admin':           { title: 'Admin & Jury',       breadcrumb: ['RIPPLE', 'Admin & Jury'] },
 }
 
 export const TopNav: React.FC = () => {

@@ -1,5 +1,7 @@
 # Ripple Intelligence — Implementation Plan & Project Context
 
+[![Open Live App](https://img.shields.io/badge/Open%20Live%20App-arize--xi.vercel.app-0f172a?style=for-the-badge&logo=vercel&logoColor=white)](https://arize-xi.vercel.app)
+
 **INNOVEDAM 2026 · PS-02 "The Ripple Effect" (Decision Intelligence)**
 One-line definition: *Ripple Intelligence turns approved business decisions into explainable impact analysis and controlled, trackable actions — so the right people know what to change, without disturbing or exposing information to everyone else.*
 
