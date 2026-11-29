@@ -96,7 +96,7 @@ export function isMockMode(): boolean {
   if (useMocksOverride !== null) return useMocksOverride
   return import.meta.env.VITE_USE_MOCKS === '1' || import.meta.env.VITE_USE_MOCKS === 'true'
 }
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+const BASE_URL = import.meta.env.VITE_API_URL ?? (import.meta.env.PROD ? '' : 'http://localhost:8000')
 
 async function simulateDelay(min = 250, max = 500): Promise<void> {
   const ms = Math.floor(Math.random() * (max - min + 1)) + min

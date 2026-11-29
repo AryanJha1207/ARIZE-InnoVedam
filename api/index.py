@@ -1,9 +1,9 @@
-"""Vercel FastAPI entrypoint."""
+"""Vercel FastAPI serverless entrypoint."""
 import os
 import sys
 from pathlib import Path
 
-_ROOT_DIR = Path(__file__).resolve().parent
+_ROOT_DIR = Path(__file__).resolve().parent.parent
 _BACKEND_DIR = str(_ROOT_DIR / "backend")
 
 if _BACKEND_DIR not in sys.path:
