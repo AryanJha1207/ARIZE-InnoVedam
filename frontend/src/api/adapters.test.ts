@@ -6,9 +6,10 @@ import draft from '@fixtures/decision_detail_draft_created.json'
 import internalDetail from '@fixtures/decision_detail_B008_internal_viewer_E012.json'
 import interpret from '@fixtures/interpret_ok.json'
 import explain from '@fixtures/explain_response.json'
-import { toDashboard, toDecisionDetail, toDecisionSummary, toExplain, toInterpretResult, toOrgSummary } from './adapters'
+import { toDashboard, toDecisionDetail, toDecisionSummary, toExplain, toGraph, toInterpretResult, toOrgSummary } from './adapters'
 import org from '@fixtures/org_summary.json'
 import capturedDashboard from './__captured__/dashboard.json'
+import capturedGraph from './__captured__/graph_as_internal.json'
 
 describe('API adapters normalize fixture and backend view models', () => {
   it('maps the flat dashboard response without inventing extra statuses', () => {
@@ -48,6 +49,12 @@ describe('API adapters normalize fixture and backend view models', () => {
   it('normalizes interpreter and explanation fixture shapes', () => {
     expect(toInterpretResult(interpret).interpretation.program_id).toBe('P008')
     expect(toExplain(explain).text).toBe(explain.summary)
+  })
+
+  it('normalizes captured graph node ids and edges', () => {
+    const result = toGraph(capturedGraph.body)
+    expect(result.nodes[0]).toMatchObject({ work_id: 'W001', deliverable: 'Scope', status: 'Open' })
+    expect(result.edges[0]).toMatchObject({ source: 'W001', target: 'W002' })
   })
 
   it('preserves the employee and org fixture shapes', () => {

@@ -290,7 +290,28 @@ export function toAuditEvent(live: unknown): AuditEvent {
 }
 
 export function toGraph(live: unknown): ProgramGraph {
-  return live as ProgramGraph
+  const raw = live as Record<string, unknown>
+  const nodes = Array.isArray(raw.nodes) ? raw.nodes as Record<string, unknown>[] : []
+  const edges = Array.isArray(raw.edges) ? raw.edges as Record<string, unknown>[] : []
+  return {
+    program_id: String(raw.program_id ?? ''),
+    nodes: nodes.map((node) => {
+      const restricted = node.restricted === true
+      const id = String(node.work_id ?? node.id ?? '')
+      const label = String(node.deliverable ?? node.label ?? '')
+      return {
+        work_id: id,
+        deliverable: restricted ? null : label.includes(': ') ? label.slice(label.indexOf(': ') + 2) : label || null,
+        owner_id: restricted ? null : (node.owner_id as string | null) ?? null,
+        team: restricted ? null : (node.team as string | null) ?? null,
+        status: node.status === 'Closed' ? 'Closed' : 'Open',
+        due_date: restricted ? null : (node.due_date as string | null) ?? null,
+        visibility: node.visibility === 'Confidential' ? 'Confidential' : 'Internal',
+        restricted,
+      }
+    }),
+    edges: edges.map((edge) => ({ source: String(edge.source ?? ''), target: String(edge.target ?? '') })),
+  }
 }
 
 export function toInterpretResult(live: unknown): InterpretResult {

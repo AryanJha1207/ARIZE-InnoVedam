@@ -21,7 +21,7 @@ The captures in `frontend/src/api/__captured__/` were recorded on 2026-11-29 aga
 | `POST /api/decisions/{id}/explain` | Fixture uses `summary`, counts, and `reasons` | Captured response uses the same fields | `toExplain` maps `summary` into the UI's `text`; no source is supplied |
 | `POST /api/decisions/interpret` | Flat fields and `confidence` | Same flat shape; captured confidence was `1` | `toInterpretResult` wraps it; source/questions are absent in backend response |
 | `GET /api/decisions/{id}/acknowledgements` | No fixture | Internal non-decider capture returned 403 | `getAcknowledgements`; server enforces authority |
-| `GET /api/programs/{id}/graph` | `ProgramGraph` fixture | Same graph shape | Direct |
+| `GET /api/programs/{id}/graph` | `ProgramGraph` fixture uses `work_id`/`deliverable` | Capture uses `id`/`label` with the same node values and prerequisite→dependent edges | `toGraph` maps the live fields into `work_id`/`deliverable`; restricted markers suppress label, owner and team |
 | `GET /api/notifications` | Fixture rows omit some optional timestamps/message fields | Captured `mine=true` response was an empty list for the selected employee | `toNotification` currently passes through; UI tolerates absent fixture fields |
 | `POST /api/notifications/{id}/transition` | Fixture response | Mutation response not recaptured | Client adapts notification response; server is authoritative |
 | `POST /api/notifications/{id}/resolve` | Fixture response | Mutation response not recaptured | Client adapts notification response; server is authoritative |
@@ -29,6 +29,17 @@ The captures in `frontend/src/api/__captured__/` were recorded on 2026-11-29 aga
 | `POST /api/jury/run` | No fixture | Not captured | Mock mode returns `ApiError(501)`; live shape remains unverified |
 | `POST /api/benchmark/run` | Fixture has `total_decisions`, aggregate precision/recall/F1, redaction accuracy, and details | Not captured; no benchmark was run | Current legacy `BenchmarkResult` view model has more fields than fixture evidence supports; do not infer per-category scores |
 | `POST /api/import`, `/api/replay`, `/api/reset` | Fixtures contain example results | Not called against live backend in this continuation | Mutating endpoints; tests run with mocks |
+
+## Dev 2–3 source verification
+
+- `GET /api/notifications?mine=false` accepts an optional `decision_id` and `status`. The backend source applies `visible_notifications` per decision; the UI bounds review-queue queries to visible Approved/Reversed decisions and includes `decision_id`.
+- `POST /api/notifications/{id}/resolve` accepts `{ "action": "withdraw" | "compensated", "note"?: string }`. The backend router calls the field `action`; the prior frontend type used `resolution` and has been corrected.
+- `POST /api/jury/run` accepts `{ "rows": list[object], "key"?: object }`. Its response contains `results`, `issues`, `csv`, and optional `score`. Source inspection confirms the route exists; there is still no captured live response or fixture.
+- The jury route can create decision rows and run impact/reversal processing. The UI therefore requires an explicit typed confirmation before the call.
+- The audit response model and current captures omit `seq` and `ts`. The UI supports those values when returned, falls back to event order otherwise, and cannot guarantee a globally sequenced reversal chain without backend fields.
+- The interpretation response currently returns `missing` and `confidence`, but no `questions` or `source`; the composer displays missing-field prompts and labels the response as server-provided without claiming an LLM/template source.
+- Admin access is a frontend route/nav guard only. The backend routes do not enforce the same clearance gate.
+- Live backend was unavailable during this continuation. No import, replay, reset, benchmark, jury or lifecycle mutation was sent to the live server.
 
 ## Confirmed behavior and open claims
 

@@ -141,3 +141,21 @@
 - Browser mock smoke — login as Confidential Manager and Internal Associate; checked Overview, Employees, notification panel, live search, and restricted placeholders
 - Live API smoke — unavailable (`localhost:8000` was not running); no live mutation endpoints were called
 - No backend requests were needed; see unverified response shapes in `docs/API_DRIFT.md`
+
+## Dev 2 — Decisions and Impact Explorer
+
+- [x] Added role/state action rules, server error messages, and cache-refreshing lifecycle actions.
+- [x] Replaced the synthetic Decisions list and composer with live decision queries, filters, CSV export, interpretation, clarification fields, draft save, and detail actions.
+- [x] Added decision detail sections for impact, exclusions, returned notifications, review items, acknowledgements, audit, explanation, and reversal links.
+- [x] Replaced the synthetic Impact Explorer with the program graph and server-returned decision scope; dependency arrows follow prerequisite → dependent.
+- [x] Added tests for decision actions, clarification/error behavior, and captured graph normalization; all 87 frontend tests pass.
+- [ ] Live lifecycle walk unavailable: backend was not running, and no mutation was sent to a live database.
+- [ ] Manual in-browser Dev 2 walk remains to be repeated against a live throwaway database.
+
+### Dev 2 source findings
+
+- `resolve` accepts `action`, not `resolution`; the frontend request type now matches the backend router.
+- Interpret responses omit `questions` and `source`; the composer uses the returned `missing` fields and avoids inventing a model source.
+- Audit responses omit `seq` and `ts`; the UI falls back to server event ordering.
+- `GET /api/notifications?mine=false` accepts a decision filter and applies visibility filtering in the backend service.
+- Jury response and live mutation bodies remain uncaptured; see `docs/API_DRIFT.md` and `docs/BACKEND_REQUESTS.md`.
