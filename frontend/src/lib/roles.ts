@@ -72,6 +72,14 @@ export function canSeeAdmin(session: Session): boolean {
   return session.isConfidential
 }
 
+export function adminRedirectTarget(session: Session): string | null {
+  return canSeeAdmin(session) ? null : '/overview'
+}
+
+export function authRedirectTarget(user: Employee | null, pathname: string): string | null {
+  return user ? null : `/login?next=${encodeURIComponent(pathname)}`
+}
+
 export const ACTION_TRANSITIONS: Record<string, string[]> = {
   Pending: ['Acknowledged', 'Blocked'],
   Acknowledged: ['InProgress', 'Blocked'],

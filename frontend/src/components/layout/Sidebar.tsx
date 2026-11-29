@@ -40,7 +40,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Notifications',     to: '/notifications',   icon: Bell,            group: 'operations' },
   { label: 'My Tasks',          to: '/my-tasks',        icon: ListChecks,      group: 'operations' },
   { label: 'Employees & Teams', to: '/employees',       icon: Users,           group: 'management' },
-  { label: 'Access Control',    to: '/access-control',  icon: ShieldCheck,     group: 'management' },
+  { label: 'Access & Clearance', to: '/access-control', icon: ShieldCheck,     group: 'management' },
   { label: 'Audit History',     to: '/audit-history',   icon: ClipboardList,   group: 'system' },
   { label: 'Settings',          to: '/settings',        icon: Settings2,       group: 'system' },
   { label: 'Admin',             to: '/admin',           icon: ShieldCheck,     group: 'system', requiresAdmin: true },
@@ -61,13 +61,18 @@ export const Sidebar: React.FC = () => {
     () => api.listNotifications({ mine: true }),
     { refreshInterval: 15000 }
   )
+  const { data: dashboard } = useSWR(
+    user ? ['dashboard', user.employee_id] : null,
+    () => api.getDashboard(),
+    { refreshInterval: 15000 }
+  )
   const pendingCount = notifications.filter((n) => n.status === 'Pending').length
   const taskCount = notifications.filter((n) => ['Pending', 'Acknowledged', 'InProgress', 'Blocked'].includes(n.status)).length
   const navItemsWithBadges = NAV_ITEMS
     .filter((item) => !item.requiresAdmin || canSeeAdmin({
       user, employees, byId, clearance, isManager, directReports, isConfidential,
     }))
-    .map((item) => item.to === '/notifications' ? { ...item, badge: pendingCount } : item.to === '/my-tasks' ? { ...item, badge: taskCount } : item)
+    .map((item) => item.to === '/notifications' ? { ...item, badge: pendingCount + (dashboard?.review_open ?? 0) } : item.to === '/my-tasks' ? { ...item, badge: taskCount } : item)
   const prefetch = (to: string) => {
     if (!user) return
     if (to === '/decisions') void preload(['decisions', user.employee_id], () => api.listDecisions())

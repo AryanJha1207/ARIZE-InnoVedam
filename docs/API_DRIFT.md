@@ -1,6 +1,6 @@
 # API Drift Report — backend captures vs fixtures and view models
 
-The captures in `frontend/src/api/__captured__/` were recorded on 2026-11-29 against `http://localhost:8000`. The backend was unavailable during this continuation, so they were reused as the live-response evidence; no mutation or benchmark endpoint was called.
+The captures in `frontend/src/api/__captured__/` were recorded on 2026-11-29 against `http://localhost:8000`. During the Dev 3 pass, a read-only health request returned `{"ok":true}`. The existing process had the repository workbook open and its database path could not be confirmed as disposable, so captures were reused and no mutation or benchmark endpoint was called.
 
 ## Endpoint comparison
 
@@ -39,7 +39,7 @@ The captures in `frontend/src/api/__captured__/` were recorded on 2026-11-29 aga
 - The audit response model and current captures omit `seq` and `ts`. The UI supports those values when returned, falls back to event order otherwise, and cannot guarantee a globally sequenced reversal chain without backend fields.
 - The interpretation response currently returns `missing` and `confidence`, but no `questions` or `source`; the composer displays missing-field prompts and labels the response as server-provided without claiming an LLM/template source.
 - Admin access is a frontend route/nav guard only. The backend routes do not enforce the same clearance gate.
-- Live backend was unavailable during this continuation. No import, replay, reset, benchmark, jury or lifecycle mutation was sent to the live server.
+- The existing backend process was not confirmed to use a throwaway database. No import, replay, reset, benchmark, jury or lifecycle mutation was sent to it.
 
 ## Confirmed behavior and open claims
 

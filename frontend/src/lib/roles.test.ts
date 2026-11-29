@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DecisionSummary, Employee, Notification } from '@/types'
-import { allowedTransitions, canActOnDecision, canResolve, canSeeAdmin, canTransition, deriveSession } from './roles'
+import { adminRedirectTarget, allowedTransitions, authRedirectTarget, canActOnDecision, canResolve, canSeeAdmin, canTransition, deriveSession } from './roles'
 
 const employees: Employee[] = [
   { employee_id: 'E001', team: 'Leadership', role: 'Manager', manager_id: null, clearance: 'Confidential' },
@@ -33,6 +33,15 @@ describe('role helpers', () => {
   it('rejects a redacted decider', () => expect(canActOnDecision(decision('REDACTED'), deriveSession(employees[0], employees))).toBe(false))
   it('allows confidential users to see admin', () => expect(canSeeAdmin(deriveSession(employees[0], employees))).toBe(true))
   it('hides admin from internal users', () => expect(canSeeAdmin(deriveSession(employees[2], employees))).toBe(false))
+  it('redirects non-confidential users away from the admin route', () => {
+    expect(adminRedirectTarget(deriveSession(employees[2], employees))).toBe('/overview')
+    expect(adminRedirectTarget(deriveSession(employees[0], employees))).toBeNull()
+    expect(adminRedirectTarget(deriveSession(null, employees))).toBe('/overview')
+  })
+  it('sends signed-out users to login with the requested path', () => {
+    expect(authRedirectTarget(null, '/decisions')).toBe('/login?next=%2Fdecisions')
+    expect(authRedirectTarget(employees[0], '/decisions')).toBeNull()
+  })
   it('allows only the notification recipient to transition', () => {
     const session = deriveSession(employees[2], employees)
     expect(canTransition(notification('E003'), session)).toBe(true)

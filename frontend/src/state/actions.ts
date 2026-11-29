@@ -45,6 +45,16 @@ export function reviewQueueItems(notifications: Notification[]): Notification[] 
   return notifications.filter((notification) => notification.status === 'ReviewRequired')
 }
 
+export async function fetchReviewQueueItems(
+  decisions: DecisionSummary[],
+  session: Session,
+  listByDecision: (decisionId: string) => Promise<Notification[]>,
+): Promise<Notification[]> {
+  const targets = reviewableDecisions(decisions, session)
+  const results = await Promise.all(targets.map((decision) => listByDecision(decision.decision_id)))
+  return reviewQueueItems(results.flat())
+}
+
 export function useRippleActions() {
   const { mutate } = useSWRConfig()
   const refresh = useCallback(async () => {

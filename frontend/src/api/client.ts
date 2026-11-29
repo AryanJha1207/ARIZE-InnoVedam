@@ -471,7 +471,7 @@ export const api = {
       await simulateDelay()
       checkMockFailure()
       const n = toNotification(mocks.getMockTransition())
-      n.status = req.resolution === 'withdraw' ? 'Withdrawn' : 'Completed'
+      n.status = req.action === 'withdraw' ? 'Withdrawn' : 'Completed'
       return n
     }
     const live = await request<unknown>(`/api/notifications/${id}/resolve`, {

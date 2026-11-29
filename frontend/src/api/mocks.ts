@@ -48,8 +48,8 @@ import interpretNeedsClarificationFixture from '@fixtures/interpret_needs_clarif
  * getEmployees              | employees.json
  * getOrgSummary             | org_summary.json
  * getDashboard              | dashboard.json
- * importWorkbook            | import_report.json + synthetic ok/counts
- * replay                    | synthetic { processed: 54, held_drafts: 6 }
+ * importWorkbook            | import_report.json fixture
+ * replay                    | fixed { processed: 54, held_drafts: 6 } mock response
  * reset                     | { ok: true }
  * interpret                 | interpret_ok.json (or error_needs_clarification.json if triggered)
  * createDecision            | decision_detail_draft_created.json

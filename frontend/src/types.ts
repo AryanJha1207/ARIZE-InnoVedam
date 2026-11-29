@@ -18,7 +18,7 @@ export interface ExcludedItem { work_id: string; reason: string }
 export interface NotificationContent { redacted: boolean; your_items?: ItemRef[]; decision_type?: string | null; decision_text?: string | null; decider_id?: string | null; safe_context?: string | null; message?: string }
 export interface Notification { notification_id: string; decision_id: string; recipient_id: string; kind: NotificationKind; work_ids: string[]; status: ActionStatus; supersedes_id: string | null; content: NotificationContent; history?: string[]; created_at?: string; updated_at?: string }
 export interface ReviewItem { review_id: string; decision_id: string; reason: string; state: "Open" | "Resolved" }
-export interface DecisionDetail { decision: Decision; impact: ImpactItem[]; excluded: ExcludedItem[]; recipients: string[]; notifications: Notification[]; reverses: string | null; reversed_by: string | null; review_items: ReviewItem[]; note: string | null }
+export interface DecisionDetail { decision: Decision; impact: ImpactItem[]; excluded: ExcludedItem[]; recipients: string[]; notifications: Notification[]; reverses: string | null; reversed_by: string | null; review_items: ReviewItem[]; note: string | null; audit_events?: AuditEvent[] }
 export interface Interpretation { decision_type: DecisionType; program_id: string | null; root_work_id: string | null; deliverable: string | null; reverses_id: string | null; instruction: string | null; visibility: Visibility | null; missing: string[]; confidence: number; source?: "structured" | "template" | "llm" }
 export interface InterpretRequest { text: string; visibility?: Visibility | null }
 export interface InterpretResult { status: "ok" | "needs_clarification"; interpretation: Interpretation; questions: string[] }
@@ -35,5 +35,5 @@ export interface ProgramGraph { program_id: string; nodes: GraphNode[]; edges: G
 export interface ProgramInfo { program_id: string; work_items?: number }
 export interface OrgSummary { employees: number; work_items: number; dependencies: number; decisions: number; teams: string[]; programs: ProgramInfo[] }
 export interface ExplainResponse { text: string; source?: "llm" | "template"; decision_id?: string; affected_items_count?: number; recipients_count?: number; reasons?: string[] }
-export interface ResolveRequest { resolution: "withdraw" | "compensated"; note?: string | null }
+export interface ResolveRequest { action: "withdraw" | "compensated"; note?: string | null }
 export interface ReplayRequest { split?: "dev" | "holdout" | "all" }

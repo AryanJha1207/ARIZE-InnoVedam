@@ -1,10 +1,9 @@
 import React, { lazy, Suspense } from 'react'
 import { createBrowserRouter, Navigate, Outlet } from 'react-router'
 import { AppShell } from '@/components/layout/AppShell'
-import { EmptyState } from '@/components/common/EmptyState'
 import { SkeletonBlock } from '@/components/common/Loading'
-import { Network, BellRing } from 'lucide-react'
 import { useSession } from '@/state/user'
+import { adminRedirectTarget, authRedirectTarget, deriveSession } from '@/lib/roles'
 
 // ─── RIPPLE Pages ───────────────────────────────────────────────────
 const Overview      = lazy(() => import('@/pages/ripple/Overview'))
@@ -18,44 +17,10 @@ const AuditHistory   = lazy(() => import('@/pages/ripple/AuditHistory'))
 const Settings       = lazy(() => import('@/pages/ripple/Settings'))
 const Login          = lazy(() => import('@/pages/Login'))
 
-// ─── Legacy Pages ────────────────────────────────────────────────────
-const DashboardPage      = lazy(() => import('@/pages/Dashboard'))
-const DecisionsWorkspace = lazy(() => import('@/pages/Decision'))
-const AuditPage          = lazy(() => import('@/pages/Audit'))
 const AdminPage          = lazy(() => import('@/pages/Admin'))
 const KitShowcase        = lazy(() =>
   import('@/pages/KitShowcase').then((m) => ({ default: m.KitShowcase }))
 )
-
-// Dynamic detection of F2 pages
-const impactModules  = import.meta.glob<{ default: React.ComponentType }>('./pages/Impact/index.tsx')
-const actionsModules = import.meta.glob<{ default: React.ComponentType }>('./pages/Actions/index.tsx')
-
-const ImpactPage =
-  './pages/Impact/index.tsx' in impactModules
-    ? lazy(impactModules['./pages/Impact/index.tsx'])
-    : () => (
-        <div className="p-8">
-          <EmptyState
-            icon={Network}
-            title="Impact Explorer"
-            body="Impact visualization is owned by F2. Once pushed to src/pages/Impact/index.tsx, it will automatically render here."
-          />
-        </div>
-      )
-
-const ActionsPage =
-  './pages/Actions/index.tsx' in actionsModules
-    ? lazy(actionsModules['./pages/Actions/index.tsx'])
-    : () => (
-        <div className="p-8">
-          <EmptyState
-            icon={BellRing}
-            title="Action Queue"
-            body="Action coordination is owned by F2. Once pushed to src/pages/Actions/index.tsx, it will automatically render here."
-          />
-        </div>
-      )
 
 // ─── Fallback skeleton ────────────────────────────────────────────────
 const RippleFallback: React.FC = () => (
@@ -86,11 +51,18 @@ const wrap = (El: React.ComponentType, legacy = false) => (
 )
 
 // Authentication guard - redirects to /login if no user
-const RequireAuth: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
+export const RequireAuth: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
   const { user, loading } = useSession()
   if (loading) return <RippleFallback />
-  if (!user) return <Navigate to={`/login?next=${encodeURIComponent(window.location.pathname)}`} replace />
+  const authRedirect = authRedirectTarget(user, window.location.pathname)
+  if (authRedirect) return <Navigate to={authRedirect} replace />
   return children ?? <Outlet />
+}
+
+export const RequireAdmin: React.FC = () => {
+  const { user, employees } = useSession()
+  const target = adminRedirectTarget(deriveSession(user, employees))
+  return target ? <Navigate to={target} replace /> : <Outlet />
 }
 
 // Role-aware default landing
@@ -136,26 +108,10 @@ export const router = createBrowserRouter([
       { path: 'notifications',  element: wrap(Notifications) },
       { path: 'my-tasks',       element: wrap(MyTasks) },
       { path: 'employees',      element: wrap(Employees) },
-      { path: 'admin',          element: wrap(AdminPage, true) },
+      { path: 'admin',          element: <RequireAdmin />, children: [{ index: true, element: wrap(AdminPage, true) }] },
       { path: 'access-control', element: wrap(AccessControl) },
       { path: 'audit-history',  element: wrap(AuditHistory) },
       { path: 'settings',       element: wrap(Settings) },
-    ],
-  },
-
-  // ── Legacy Routes (old Shell) ────────────────────────────────────
-  {
-    path: '/legacy',
-    element: <RequireAuth />,
-    children: [
-      { index: true,                        element: wrap(DashboardPage, true) },
-      { path: 'decisions',                  element: wrap(DecisionsWorkspace, true) },
-      { path: 'decisions/:id',              element: wrap(DecisionsWorkspace, true) },
-      { path: 'impact',                     element: wrap(ImpactPage as React.ComponentType, true) },
-      { path: 'impact/:decisionId',         element: wrap(ImpactPage as React.ComponentType, true) },
-      { path: 'actions',                    element: wrap(ActionsPage as React.ComponentType, true) },
-      { path: 'audit',                      element: wrap(AuditPage, true) },
-      { path: 'admin',                      element: wrap(AdminPage, true) },
     ],
   },
 

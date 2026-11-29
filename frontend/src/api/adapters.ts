@@ -57,6 +57,7 @@ interface LiveDecisionDetail {
   reverses_id: string | null
   decision_text: string
   text: string
+  processed?: boolean
   impacts: ImpactItem[]
   notifications: Notification[]
   audit_events: AuditEvent[]
@@ -127,6 +128,7 @@ interface LiveDecisionSummary {
   reverses_id: string | null
   decision_text: string
   text: string
+  processed?: boolean
 }
 
 interface LiveDashboardCounts {
@@ -180,7 +182,7 @@ export function toDecisionSummary(live: unknown, clearance: Clearance): Decision
       visibility: live.visibility as DecisionSummary['visibility'],
       reverses_id: live.reverses_id,
       text: isRedacted ? 'Confidential decision' : live.text,
-      processed: live.status !== 'Draft',
+      processed: live.processed !== undefined ? Boolean(live.processed) : (live.status === 'Draft' ? false : true),
     }
   }
   if (typeof live === 'object' && live !== null && 'decision_id' in live) {
@@ -194,10 +196,10 @@ export function toDecisionSummary(live: unknown, clearance: Clearance): Decision
       decision_type: restricted ? 'Other' : String(raw.decision_type ?? 'Other'),
       status: raw.status as DecisionSummary['status'],
       visibility,
-      root_work_id: restricted ? 'REDACTED' : String(raw.root_work_id ?? ''),
-      decider_id: restricted ? 'REDACTED' : String(raw.decider_id ?? ''),
+      root_work_id: restricted && raw.root_work_id !== 'REDACTED' ? 'REDACTED' : String(raw.root_work_id ?? ''),
+      decider_id: restricted && raw.decider_id !== 'REDACTED' ? 'REDACTED' : String(raw.decider_id ?? ''),
       reverses_id: (raw.reverses_id as string | null) ?? null,
-      processed: raw.processed === undefined ? raw.status !== 'Draft' : Boolean(raw.processed),
+      processed: raw.processed !== undefined ? Boolean(raw.processed) : (raw.status === 'Draft' ? false : true),
       text: restricted ? 'Confidential decision' : String(raw.text ?? raw.decision_text ?? ''),
     }
   }
@@ -207,28 +209,33 @@ export function toDecisionSummary(live: unknown, clearance: Clearance): Decision
 export function toDecisionDetail(live: unknown, clearance: Clearance): DecisionDetail {
   if (isLiveDecisionDetail(live)) {
     const isRedacted = clearance === 'Internal' && live.visibility === 'Confidential'
+    const impacts = Array.isArray(live.impacts) ? live.impacts : []
+    const isProcessed = live.processed !== undefined
+      ? Boolean(live.processed)
+      : (live.status === 'Draft' ? false : (impacts.length > 0 || live.status === 'Approved' || live.status === 'Reversed'))
     return {
       decision: {
         decision_id: live.decision_id,
         timestamp: live.timestamp,
         program_id: live.program_id,
-        root_work_id: isRedacted ? 'REDACTED' : live.root_work_id,
-        decider_id: isRedacted ? 'REDACTED' : live.decider_id,
+        root_work_id: isRedacted && live.root_work_id !== 'REDACTED' ? 'REDACTED' : live.root_work_id,
+        decider_id: isRedacted && live.decider_id !== 'REDACTED' ? 'REDACTED' : live.decider_id,
         decision_type: isRedacted ? 'Other' : (live.decision_type as DecisionDetail['decision']['decision_type']),
         status: live.status as DecisionDetail['decision']['status'],
         visibility: live.visibility as DecisionDetail['decision']['visibility'],
         reverses_id: live.reverses_id,
         decision_text: isRedacted ? 'Confidential decision' : live.decision_text,
-        processed: live.status !== 'Draft',
+        processed: isProcessed,
       },
-      impact: isRedacted ? [] : live.impacts,
-      excluded: isRedacted ? [] : live.excluded,
-      recipients: isRedacted ? [] : live.recipients,
-      notifications: isRedacted ? [] : live.notifications,
+      impact: isRedacted && live.root_work_id !== 'REDACTED' ? [] : impacts,
+      excluded: isRedacted && live.root_work_id !== 'REDACTED' ? [] : (live.excluded ?? []),
+      recipients: isRedacted && live.root_work_id !== 'REDACTED' ? [] : (live.recipients ?? []),
+      notifications: isRedacted && live.root_work_id !== 'REDACTED' ? [] : (live.notifications ?? []),
       reverses: live.reverses,
       reversed_by: live.reversed_by,
-      review_items: isRedacted ? [] : live.review_items,
-      note: isRedacted ? 'Restricted view: confidential decision' : live.note,
+      review_items: isRedacted && live.root_work_id !== 'REDACTED' ? [] : (live.review_items ?? []),
+      note: live.note ?? (isRedacted ? 'Restricted view: confidential decision' : null),
+      audit_events: live.audit_events ?? [],
     }
   }
   if (typeof live === 'object' && live !== null && 'decision' in live) return live as DecisionDetail
@@ -238,28 +245,32 @@ export function toDecisionDetail(live: unknown, clearance: Clearance): DecisionD
     const restricted = clearance === 'Internal' && visibility === 'Confidential'
     const impacts = (raw.impacts as ImpactItem[] | undefined) ?? []
     const notifications = (raw.notifications as Notification[] | undefined) ?? []
+    const isProcessed = raw.processed !== undefined
+      ? Boolean(raw.processed)
+      : (raw.status === 'Draft' ? false : (impacts.length > 0 || raw.status === 'Approved' || raw.status === 'Reversed'))
     return {
       decision: {
         decision_id: String(raw.decision_id),
         timestamp: String(raw.timestamp ?? ''),
         program_id: String(raw.program_id ?? ''),
-        root_work_id: restricted ? 'REDACTED' : String(raw.root_work_id ?? ''),
-        decider_id: restricted ? 'REDACTED' : String(raw.decider_id ?? ''),
+        root_work_id: restricted && raw.root_work_id !== 'REDACTED' ? 'REDACTED' : String(raw.root_work_id ?? ''),
+        decider_id: restricted && raw.decider_id !== 'REDACTED' ? 'REDACTED' : String(raw.decider_id ?? ''),
         decision_type: (restricted ? 'Other' : raw.decision_type) as DecisionDetail['decision']['decision_type'],
         status: raw.status as DecisionDetail['decision']['status'],
         visibility,
         reverses_id: (raw.reverses_id as string | null) ?? null,
         decision_text: restricted ? 'Confidential decision' : String(raw.decision_text ?? raw.text ?? ''),
-        processed: raw.status !== 'Draft',
+        processed: isProcessed,
       },
-      impact: restricted ? [] : impacts,
-      excluded: restricted ? [] : ((raw.excluded as ExcludedItem[] | undefined) ?? []),
-      recipients: restricted ? [] : ((raw.recipients as string[] | undefined) ?? [...new Set(notifications.map((item) => item.recipient_id))]),
-      notifications: restricted ? [] : notifications,
+      impact: restricted && raw.root_work_id !== 'REDACTED' ? [] : impacts,
+      excluded: restricted && raw.root_work_id !== 'REDACTED' ? [] : ((raw.excluded as ExcludedItem[] | undefined) ?? []),
+      recipients: restricted && raw.root_work_id !== 'REDACTED' ? [] : ((raw.recipients as string[] | undefined) ?? [...new Set(notifications.map((item) => item.recipient_id))]),
+      notifications: restricted && raw.root_work_id !== 'REDACTED' ? [] : notifications,
       reverses: (raw.reverses as string | null) ?? null,
       reversed_by: (raw.reversed_by as string | null) ?? null,
-      review_items: restricted ? [] : ((raw.review_items as ReviewItem[] | undefined) ?? []),
-      note: restricted ? 'Restricted view: confidential decision' : ((raw.note as string | null) ?? null),
+      review_items: restricted && raw.root_work_id !== 'REDACTED' ? [] : ((raw.review_items as ReviewItem[] | undefined) ?? []),
+      note: (raw.note as string | null) ?? (restricted ? 'Restricted view: confidential decision' : null),
+      audit_events: (raw.audit_events as AuditEvent[] | undefined) ?? [],
     }
   }
   return live as DecisionDetail

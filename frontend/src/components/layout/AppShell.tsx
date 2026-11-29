@@ -4,7 +4,6 @@ import { Outlet, useLocation } from 'react-router'
 import { LayoutProvider, useLayout } from '@/context/layout'
 import { RippleToastProvider } from '@/context/toast'
 import { RippleSettingsProvider } from '@/context/settings'
-import { RippleStoreProvider } from '@/context/rippleStore'
 import { BrandIntro, PageTransition } from '@/components/ui/Motion'
 import { Sidebar } from './Sidebar'
 import { TopNav } from './TopNav'
@@ -65,12 +64,10 @@ const AppLayout: React.FC = () => {
 /* Exported shell – wraps with providers */
 export const AppShell: React.FC = () => (
   <RippleSettingsProvider>
-    <RippleStoreProvider>
-      <RippleToastProvider>
-        <LayoutProvider>
-          <AppLayout />
-        </LayoutProvider>
-      </RippleToastProvider>
-    </RippleStoreProvider>
+    <RippleToastProvider>
+      <LayoutProvider>
+        <AppLayout />
+      </LayoutProvider>
+    </RippleToastProvider>
   </RippleSettingsProvider>
 )
