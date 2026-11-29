@@ -85,6 +85,10 @@ class Notification(BaseModel):
     content: dict[str, Any]
     status: str
     supersedes_id: str | None = None
+    created_at: str | None = None
+    updated_at: str | None = None
+    viewed_at: str | None = None
+    viewed_by: str | None = None
 
 
 class AuditEvent(BaseModel):

@@ -91,7 +91,9 @@ CREATE TABLE IF NOT EXISTS notifications(
     history_json TEXT,
     idempotency_key TEXT UNIQUE NOT NULL,
     created_at TEXT,
-    updated_at TEXT
+    updated_at TEXT,
+    viewed_at TEXT,
+    viewed_by TEXT
 );
 
 CREATE TABLE IF NOT EXISTS action_logs(
@@ -208,6 +210,11 @@ def _execute_sql_script(conn: sqlite3.Connection, script: str) -> None:
 
 def init_db(conn: sqlite3.Connection) -> None:
     _execute_sql_script(conn, DDL)
+    for col in ("viewed_at", "viewed_by"):
+        try:
+            conn.execute(f"ALTER TABLE notifications ADD COLUMN {col} TEXT")
+        except sqlite3.OperationalError:
+            pass
 
 
 def reset_derived(conn: sqlite3.Connection) -> None:

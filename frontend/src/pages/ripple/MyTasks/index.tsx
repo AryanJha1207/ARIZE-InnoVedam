@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button'
 import { Drawer } from '@/components/ui/Drawer'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { Redacted } from '@/components/ui/Redacted'
+import { EntityLink } from '@/components/ui/EntityLink'
 import { useRippleToast } from '@/context/toast'
 import type { Notification } from '@/types'
 
@@ -45,6 +46,12 @@ const MyTasks: React.FC = () => {
     return !q || `${item.notification_id} ${item.decision_id} ${item.work_ids.join(' ')} ${item.content.redacted ? '' : item.content.message ?? ''}`.toLowerCase().includes(q)
   }), [data, statusFilter, kindFilter, programFilter, search])
   const selected = data.find((item) => item.notification_id === taskId)
+  useEffect(() => {
+    if (!selected || !user) return
+    if (selected.recipient_id === user.employee_id && !selected.viewed_at) {
+      void api.markNotificationViewed(selected.notification_id).then(() => { void mutate(); void globalMutate(() => true) }).catch(() => { /* non-blocking */ })
+    }
+  }, [selected?.notification_id, selected?.viewed_at, selected?.recipient_id, user?.employee_id, mutate, globalMutate])
   const metrics = [['Assigned', data.length], ['Pending', data.filter((n) => n.status === 'Pending').length], ['In progress', data.filter((n) => n.status === 'InProgress').length], ['Completed', data.filter((n) => n.status === 'Completed').length]] as const
 
   const transition = async (item: Notification, to: 'Acknowledged' | 'InProgress' | 'Completed' | 'Blocked') => {
@@ -58,7 +65,7 @@ const MyTasks: React.FC = () => {
   }
 
   const closeDrawer = () => { setTaskId(null); const next = new URLSearchParams(params); next.delete('task'); setParams(next, { replace: true }) }
-  const card = (item: Notification) => <button key={item.notification_id} onClick={() => { setTaskId(item.notification_id); const next = new URLSearchParams(params); next.set('task', item.notification_id); setParams(next, { replace: true }) }} className="w-full rounded-lg border border-ws-200 bg-white p-3 text-left shadow-sm hover:border-brand-300"><div className="flex items-start justify-between gap-2"><strong className="text-sm">{item.notification_id}</strong><StatusBadge>{item.status}</StatusBadge></div><p className="mt-2 line-clamp-2 text-sm">{item.content.redacted ? 'Restricted notification' : item.content.message ?? `Decision ${item.decision_id}`}</p><p className="mt-2 text-xs text-ws-500">{item.decision_id} · {item.work_ids.join(', ')}</p></button>
+  const card = (item: Notification) => <button key={item.notification_id} onClick={() => { setTaskId(item.notification_id); const next = new URLSearchParams(params); next.set('task', item.notification_id); setParams(next, { replace: true }) }} className="w-full rounded-lg border border-ws-200 bg-white p-3 text-left shadow-sm hover:border-brand-300"><div className="flex items-start justify-between gap-2"><strong className="text-sm">{item.notification_id}</strong><StatusBadge>{item.status}</StatusBadge></div><p className="mt-2 line-clamp-2 text-sm">{item.content.redacted ? 'Restricted notification' : item.content.message ?? `Decision ${item.decision_id}`}</p><div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-ws-500"><EntityLink kind="decision" id={item.decision_id} />{item.work_ids.map((wid) => <EntityLink key={wid} kind="work" id={wid} decisionId={item.decision_id} />)}</div></button>
 
   return <div className="mx-auto max-w-[1440px] space-y-5 px-4 py-6 sm:px-6">
     <div className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-2xl font-semibold text-ws-900">My Tasks</h1><p className="mt-1 text-sm text-ws-500">Actions assigned to your session from decision notifications.</p></div><Button variant="secondary" onClick={() => exportTasks(filtered)}>Export CSV</Button></div>

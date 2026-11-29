@@ -5,6 +5,7 @@ import { auditEventDetail } from '@/lib/audit'
 import { Button } from '@/components/ui/Button'
 import { Drawer } from '@/components/ui/Drawer'
 import { Redacted } from '@/components/ui/Redacted'
+import { EntityLink } from '@/components/ui/EntityLink'
 import { useRippleToast } from '@/context/toast'
 import type { AuditEvent } from '@/types'
 
@@ -55,7 +56,7 @@ const AuditHistory: React.FC = () => {
     {error && <p role="alert" className="text-sm text-danger-700">{error.message}</p>}{isLoading && <p className="text-sm text-ws-500">Loading audit events…</p>}<p className="text-xs text-ws-500">{filtered.length} visible events · maximum 200 fetched</p>
     <div className="space-y-5">{[...grouped.entries()].map(([day, events]) => <section key={day} className="rounded-xl border border-ws-200 bg-white p-4"><h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-ws-500">{day}</h2><div className="space-y-2">{events.map((event, index) => <button key={`${event.seq ?? index}-${event.event}`} onClick={() => setSelected(event)} className="flex w-full items-start justify-between gap-3 rounded-lg border border-ws-100 p-3 text-left hover:bg-ws-50"><span><strong>{event.event}</strong><span className="ml-2 rounded-full bg-ws-100 px-2 py-0.5 text-xs">{event.actor ?? 'System'}</span><p className="mt-1 text-xs text-ws-500">{event.decision_id && `Decision ${event.decision_id} · `}{event.ts ?? 'Timestamp not returned'}{event.detail.redacted === true && ' · Restricted details'}</p></span><span className="font-mono text-xs text-ws-400">{event.seq ?? '—'}</span></button>)}</div></section>)}</div>
     {!filtered.length && !isLoading && <p className="rounded-xl border border-ws-200 bg-white p-10 text-center text-sm text-ws-500">No events match these filters.</p>}
-    <Drawer open={Boolean(selected)} onClose={() => setSelected(null)} title={selected?.event} subtitle={selected ? `Event ${selected.seq ?? '—'} · ${selected.ts ?? 'timestamp unavailable'}` : undefined} width="max-w-lg">{selected && <div className="space-y-3 text-sm"><p>Actor: {selected.actor ?? 'System'}</p><p>Decision: {selected.decision_id ?? '—'}</p><h3 className="font-medium">Detail</h3>{auditEventDetail(selected.detail) === null ? <Redacted /> : <pre className="overflow-auto rounded-lg bg-ws-50 p-3 text-xs">{auditEventDetail(selected.detail)}</pre>}</div>}</Drawer>
+    <Drawer open={Boolean(selected)} onClose={() => setSelected(null)} title={selected?.event} subtitle={selected ? `Event ${selected.seq ?? '—'} · ${selected.ts ?? 'timestamp unavailable'}` : undefined} width="max-w-lg">{selected && <div className="space-y-3 text-sm"><p className="flex items-center gap-2">Actor: {selected.actor ? <EntityLink kind="employee" id={selected.actor} /> : 'System'}</p><p className="flex items-center gap-2">Decision: {selected.decision_id ? <EntityLink kind="decision" id={selected.decision_id} /> : '—'}</p><h3 className="font-medium">Detail</h3>{auditEventDetail(selected.detail) === null ? <Redacted /> : <pre className="overflow-auto rounded-lg bg-ws-50 p-3 text-xs">{auditEventDetail(selected.detail)}</pre>}</div>}</Drawer>
   </div>
 }
 

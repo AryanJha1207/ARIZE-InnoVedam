@@ -9,7 +9,6 @@ import {
   Bell,
   ListChecks,
   Users,
-  ShieldCheck,
   ClipboardList,
   Settings2,
   ChevronLeft,
@@ -20,9 +19,7 @@ import {
 import { useLayout } from '@/context/layout'
 import { useSession } from '@/state/user'
 import { cn } from '@/lib/cn'
-import { ClearanceBadge, RoleBadge } from '@/components/ui'
 import { api } from '@/api/client'
-import { canSeeAdmin } from '@/lib/roles'
 
 interface NavItem {
   label: string
@@ -30,7 +27,6 @@ interface NavItem {
   icon: LucideIcon
   badge?: number
   group?: string
-  requiresAdmin?: boolean
 }
 
 const NAV_ITEMS: NavItem[] = [
@@ -40,10 +36,8 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Notifications',     to: '/notifications',   icon: Bell,            group: 'operations' },
   { label: 'My Tasks',          to: '/my-tasks',        icon: ListChecks,      group: 'operations' },
   { label: 'Employees & Teams', to: '/employees',       icon: Users,           group: 'management' },
-  { label: 'Access & Clearance', to: '/access-control', icon: ShieldCheck,     group: 'management' },
   { label: 'Audit History',     to: '/audit-history',   icon: ClipboardList,   group: 'system' },
   { label: 'Settings',          to: '/settings',        icon: Settings2,       group: 'system' },
-  { label: 'Admin',             to: '/admin',           icon: ShieldCheck,     group: 'system', requiresAdmin: true },
 ]
 
 const GROUP_LABELS: Record<string, string> = {
@@ -55,7 +49,7 @@ const GROUP_LABELS: Record<string, string> = {
 
 export const Sidebar: React.FC = () => {
   const { sidebarCollapsed, toggleSidebar, mobileNavOpen, setMobileNavOpen } = useLayout()
-  const { user, clearance, isManager, employees, byId, directReports, isConfidential } = useSession()
+  const { user } = useSession()
   const { data: notifications = [] } = useSWR(
     user ? ['notifications', user.employee_id] : null,
     () => api.listNotifications({ mine: true }),
@@ -69,9 +63,6 @@ export const Sidebar: React.FC = () => {
   const pendingCount = notifications.filter((n) => n.status === 'Pending').length
   const taskCount = notifications.filter((n) => ['Pending', 'Acknowledged', 'InProgress', 'Blocked'].includes(n.status)).length
   const navItemsWithBadges = NAV_ITEMS
-    .filter((item) => !item.requiresAdmin || canSeeAdmin({
-      user, employees, byId, clearance, isManager, directReports, isConfidential,
-    }))
     .map((item) => item.to === '/notifications' ? { ...item, badge: pendingCount + (dashboard?.review_open ?? 0) } : item.to === '/my-tasks' ? { ...item, badge: taskCount } : item)
   const prefetch = (to: string) => {
     if (!user) return
@@ -160,27 +151,39 @@ export const Sidebar: React.FC = () => {
         <div className="shrink-0 border-t border-navy-800/60 p-2 space-y-1">
           {/* User profile */}
           {user && (
-            <div
+            <NavLink
+              to="/settings"
+              title="Account & workspace settings"
               className={cn(
-                'flex items-center rounded-lg p-2 gap-3 cursor-pointer',
+                'flex w-full items-center rounded-lg p-2 gap-3 text-left',
                 'hover:bg-navy-800/60 transition-colors duration-150 group',
                 sidebarCollapsed && 'justify-center',
               )}
             >
-              <Avatar initials={user.employee_id.slice(-2)} size="sm" />
+              <Avatar initials={user.employee_id} size="sm" />
               {!sidebarCollapsed && (
                 <div className="flex-1 min-w-0">
-                  <p className="text-white text-[13px] font-semibold truncate leading-tight">
-                    {user.employee_id}
-                  </p>
-                  <p className="mt-0.5 truncate text-[11px] text-navy-400">{user.team}</p>
-                  <div className="flex items-center gap-1.5 mt-1">
-                    <ClearanceBadge clearance={user.clearance} size="sm" />
-                    <RoleBadge role={user.role} size="sm" />
+                  <div className="flex items-center justify-between gap-1.5">
+                    <p className="text-white text-[13px] font-semibold truncate leading-tight">
+                      {user.employee_id}
+                    </p>
+                    <span
+                      className={cn(
+                        'shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium leading-none',
+                        user.clearance === 'Confidential'
+                          ? 'bg-rose-500/20 text-rose-200 border border-rose-400/30'
+                          : 'bg-sky-500/20 text-sky-200 border border-sky-400/30',
+                      )}
+                    >
+                      {user.clearance}
+                    </span>
                   </div>
+                  <p className="mt-1 truncate text-[11px] text-navy-300">
+                    {user.team} · {user.role}
+                  </p>
                 </div>
               )}
-            </div>
+            </NavLink>
           )}
 
           {/* Collapse toggle – desktop only */}

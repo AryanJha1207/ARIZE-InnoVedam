@@ -38,6 +38,8 @@ def ensure_seeded() -> None:
         if not emps:
             from app.services.importer import import_workbook
             import_workbook(conn, None)
+        from app.services.demo_config import ensure_demo_subgraph
+        ensure_demo_subgraph(conn)
     finally:
         conn.close()
 

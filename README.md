@@ -575,3 +575,37 @@ Use program **P008** (confidential suspend → reversal; exercises R1, R2, R3, R
 - Uncertainty goes to humans (review queue); never invented.
 - Preserve history: reversals add events and compensating actions, never deletions.
 - Deterministic and testable against expected keys; never fit to the workbook (no memorised answers, holdout untouched until the final run).
+
+
+---
+
+## 16. Interactive Demo Workflow & Local Python Fallback
+
+### Permitted Demo Accounts (Password: `ripple`)
+
+| Employee ID | Email | Team | Role | Clearance |
+| :--- | :--- | :--- | :--- | :--- |
+| `E001` | `e001@ripple.local` | Product | Manager | Internal |
+| `E002` | `e002@ripple.local` | Product | Specialist | Internal |
+| `E004` | `e004@ripple.local` | Engineering | Manager | Internal |
+| `E012` | `e012@ripple.local` | Marketing | Associate | Internal |
+| `E030` | `e030@ripple.local` | Security | Associate | Confidential |
+
+### End-to-End Presentation Flow
+
+1. Sign in as **`E001`** (`ripple`), introduce `/overview`, then open `/decisions`.
+2. Under **DEMO SCENARIOS**, click **Load Demo Decision** on **Cross-Team Delivery Change** (`P-DEMO` / `WDEMO-01`).
+3. Click **Save as Draft** (0 notifications created), **Preview impact**, then **Approve** (generates grouped `Pending` notifications for **`E002`** and **`E012`**; `WDEMO-05` owned by `E030` is `Closed` and excluded under Rule R3).
+4. Sign out and log in as **`E002`**, open `/notifications`, click the new notification (records `viewed_at` without changing status), and click **Acknowledge**.
+5. Repeat for **`E012`**.
+6. Sign back in as **`E001`**, open `/impact-explorer` for the approved decision, and click the Product/Marketing nodes to verify `Viewed: Yes` and `Action: Acknowledged` from persisted records.
+
+### Local Python Fallback
+
+If notifications need to be seeded or verified locally:
+
+```bash
+python3 scripts/seed_demo_notifications.py
+# Or with local HTTP bridge for VITE_USE_MOCKS=1:
+python3 scripts/seed_demo_notifications.py --serve-bridge
+```

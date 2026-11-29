@@ -10,6 +10,8 @@ import { Drawer } from '@/components/ui/Drawer'
 import { Tabs } from '@/components/ui/Tabs'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { StatusBadge, ClearanceBadge, Redacted } from '@/components/ui'
+import { simulateImpactBFS } from '@/lib/graphLayout'
+import { DEMO_SCENARIOS, type DemoScenarioConfig } from '@/lib/demoConfig'
 import type { DecisionSummary, DecisionType, Visibility, InterpretResult, ImpactItem, AuditEvent } from '@/types'
 
 const selectClass = 'h-9 rounded-lg border border-ws-200 bg-white px-3 text-sm text-ws-800 focus:outline-none focus:ring-2 focus:ring-brand-500'
@@ -58,7 +60,34 @@ const Decisions: React.FC = () => {
   const [page, setPage] = useState(1)
   const [drawerId, setDrawerId] = useState<string | null>(null)
   const [composerOpen, setComposerOpen] = useState(false)
+  const [activeScenario, setActiveScenario] = useState<DemoScenarioConfig | null>(null)
+  const [resettingDemo, setResettingDemo] = useState(false)
+  const { removeDecision } = useRippleActions()
+  const toast = useRippleToast()
   const navigate = useNavigate()
+
+  const demoDecisions = useMemo(
+    () => decisions.filter((d) => d.decision_id.startsWith('D')),
+    [decisions],
+  )
+
+  const handleResetDemo = async () => {
+    if (resettingDemo || demoDecisions.length === 0) return
+    setResettingDemo(true)
+    try {
+      for (const d of demoDecisions) {
+        await removeDecision(d.decision_id)
+      }
+      if (drawerId && demoDecisions.some((d) => d.decision_id === drawerId)) {
+        setDrawerId(null)
+      }
+      toast.success('Demo reset', 'Removed added demo decisions and their notifications.')
+    } catch (e) {
+      toast.error('Reset failed', explainError(e instanceof ApiError ? e : new Error(String(e))))
+    } finally {
+      setResettingDemo(false)
+    }
+  }
 
   useEffect(() => {
     if (params.get('create') === '1') {
@@ -100,9 +129,54 @@ const Decisions: React.FC = () => {
         </div>
         <div className="flex gap-2">
           <Button variant="secondary" onClick={() => downloadCsv(filtered)}>Export visible rows</Button>
-          <Button onClick={() => setComposerOpen(true)}>Create decision</Button>
+          <Button onClick={() => { setActiveScenario(null); setComposerOpen(true) }}>Create decision</Button>
         </div>
       </div>
+
+      {/* DEMO SCENARIOS */}
+      <section className="rounded-xl border border-brand-200 bg-brand-50/40 p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-semibold uppercase tracking-widest text-brand-700">DEMO SCENARIOS</p>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-ws-500">Prepared interactive governance workflow</span>
+            {demoDecisions.length > 0 && (
+              <Button
+                size="sm"
+                variant="secondary"
+                loading={resettingDemo}
+                onClick={() => void handleResetDemo()}
+              >
+                Reset Demo ({demoDecisions.length})
+              </Button>
+            )}
+          </div>
+        </div>
+        <div className="grid gap-3 md:grid-cols-2">
+          {DEMO_SCENARIOS.map((scenario) => (
+            <div key={scenario.id} className="flex flex-col justify-between gap-3 rounded-xl border border-ws-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-sm font-semibold text-ws-900">{scenario.title}</h2>
+                  <span className="rounded-full bg-brand-100 px-2 py-0.5 text-[10px] font-semibold text-brand-800">
+                    {scenario.program_id} · {scenario.root_work_id}
+                  </span>
+                </div>
+                <p className="text-xs text-ws-600 leading-relaxed">{scenario.description}</p>
+              </div>
+              <Button
+                size="sm"
+                className="shrink-0"
+                onClick={() => {
+                  setActiveScenario(scenario)
+                  setComposerOpen(true)
+                }}
+              >
+                Load Demo Decision
+              </Button>
+            </div>
+          ))}
+        </div>
+      </section>
 
       <div className="grid gap-3 sm:grid-cols-3">
         {statuses.map((item) => (
@@ -191,9 +265,11 @@ const Decisions: React.FC = () => {
 
       <DecisionComposer
         open={composerOpen}
-        onClose={() => setComposerOpen(false)}
+        initialScenario={activeScenario}
+        onClose={() => { setComposerOpen(false); setActiveScenario(null) }}
         onCreated={(id) => {
           setComposerOpen(false)
+          setActiveScenario(null)
           setDrawerId(id)
         }}
       />
@@ -210,7 +286,7 @@ const Decisions: React.FC = () => {
   )
 }
 
-const DecisionComposer: React.FC<{ open: boolean; onClose: () => void; onCreated: (id: string) => void }> = ({ open, onClose, onCreated }) => {
+const DecisionComposer: React.FC<{ open: boolean; initialScenario: DemoScenarioConfig | null; onClose: () => void; onCreated: (id: string) => void }> = ({ open, initialScenario, onClose, onCreated }) => {
   const [text, setText] = useState('')
   const [visibility, setVisibility] = useState<Visibility>('Internal')
   const [reverses, setReverses] = useState('')
@@ -220,23 +296,34 @@ const DecisionComposer: React.FC<{ open: boolean; onClose: () => void; onCreated
   const [type, setType] = useState<DecisionType | ''>('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
+  const { isConfidential } = useSession()
   const { data: decisions = [] } = useDecisions({ status: 'Approved' })
   const { data: org } = useOrgSummary()
   const { data: graph } = useProgramGraph(program || null)
-  const { createDraft } = useRippleActions()
+  const { createDraft, approve } = useRippleActions()
   const toast = useRippleToast()
 
   useEffect(() => {
     if (open) {
       setInterpretation(null)
       setMessage('')
-      setText('')
-      setReverses('')
-      setProgram('')
-      setRoot('')
-      setType('')
+      if (initialScenario) {
+        setText(initialScenario.text)
+        setVisibility(initialScenario.visibility)
+        setReverses('')
+        setProgram(initialScenario.program_id)
+        setRoot(initialScenario.root_work_id)
+        setType(initialScenario.decision_type)
+      } else {
+        setText('')
+        setVisibility('Internal')
+        setReverses('')
+        setProgram('')
+        setRoot('')
+        setType('')
+      }
     }
-  }, [open])
+  }, [open, initialScenario])
 
   // Debounce interpret after 600ms of typing
   useEffect(() => {
@@ -265,6 +352,11 @@ const DecisionComposer: React.FC<{ open: boolean; onClose: () => void; onCreated
     }
   }
 
+  const simulatedBlast = useMemo(() => {
+    if (!graph || !root) return []
+    return simulateImpactBFS(root, graph.nodes, graph.edges)
+  }, [graph, root])
+
   const missing = new Set(interpretation?.interpretation.missing ?? [])
   const canSave = text.trim().length > 0 &&
     Boolean(interpretation) &&
@@ -272,20 +364,30 @@ const DecisionComposer: React.FC<{ open: boolean; onClose: () => void; onCreated
     (!missing.has('root_work_id') || Boolean(root)) &&
     (!missing.has('decision_type') || Boolean(type))
 
-  const save = async () => {
+  const save = async (andApprove = false) => {
     if (!canSave) return
     setBusy(true)
     setMessage('')
     try {
+      const effectiveVisibility: Visibility = isConfidential ? visibility : 'Internal'
       const detail = await createDraft({
         text,
-        visibility,
+        visibility: effectiveVisibility,
         program_id: program || undefined,
         root_work_id: root || undefined,
         decision_type: type || undefined,
         reverses_id: reverses || undefined,
       })
-      toast.success('Draft saved', 'Nothing is analyzed or sent until it is approved.')
+      if (andApprove) {
+        const approved = await approve(detail.decision.decision_id)
+        const notifs = approved.notifications ?? []
+        toast.success(
+          'Decision created & approved',
+          `${notifs.length} notifications created · ${notifs.filter((n) => Boolean(n.content?.redacted)).length} redacted`
+        )
+      } else {
+        toast.success('Draft saved', 'Nothing is analyzed or sent until it is approved.')
+      }
       onCreated(detail.decision.decision_id)
     } catch (e) {
       setMessage(explainError(e instanceof ApiError ? e : new Error(String(e))))
@@ -303,9 +405,10 @@ const DecisionComposer: React.FC<{ open: boolean; onClose: () => void; onCreated
       width="max-w-xl"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
           <Button variant="secondary" onClick={runInterpret} disabled={!text.trim() || busy} loading={busy}>Interpret</Button>
-          <Button onClick={save} disabled={!canSave || busy} loading={busy}>Save as Draft</Button>
+          <Button variant="secondary" onClick={() => void save(false)} disabled={!canSave || busy} loading={busy}>Save as Draft</Button>
+          <Button onClick={() => void save(true)} disabled={!canSave || busy} loading={busy}>Save &amp; Approve</Button>
         </>
       }
     >
@@ -342,9 +445,15 @@ const DecisionComposer: React.FC<{ open: boolean; onClose: () => void; onCreated
         <div className="grid grid-cols-2 gap-3 pt-2 border-t border-ws-100">
           <div>
             <label className="block text-xs font-medium text-ws-600 mb-1">Visibility</label>
-            <select className={`${selectClass} w-full`} value={visibility} onChange={(e) => setVisibility(e.target.value as Visibility)}>
+            <select
+              className={`${selectClass} w-full`}
+              value={isConfidential ? visibility : 'Internal'}
+              onChange={(e) => setVisibility(e.target.value as Visibility)}
+            >
               <option value="Internal">Internal</option>
-              <option value="Confidential">Confidential</option>
+              <option value="Confidential" disabled={!isConfidential}>
+                Confidential{!isConfidential ? ' (Confidential clearance required)' : ''}
+              </option>
             </select>
           </div>
           <div>
@@ -433,6 +542,72 @@ const DecisionComposer: React.FC<{ open: boolean; onClose: () => void; onCreated
           </div>
         )}
 
+        {graph && graph.nodes.length > 0 && (
+          <div className="rounded-lg border border-ws-200 bg-white p-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold uppercase tracking-wide text-ws-600">
+                Program {program} Graph · Click node to set root
+              </p>
+              {root && (
+                <span className="rounded-full bg-brand-100 px-2 py-0.5 text-[11px] font-semibold text-brand-800">
+                  Blast radius: {simulatedBlast.length} {simulatedBlast.length === 1 ? 'item' : 'items'}
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
+              {graph.nodes.map((node) => {
+                const impact = simulatedBlast.find((i) => i.work_id === node.work_id)
+                const isRoot = root === node.work_id
+                return (
+                  <button
+                    key={node.work_id}
+                    type="button"
+                    disabled={node.restricted}
+                    onClick={() => setRoot(node.work_id)}
+                    className={`rounded-md border px-2 py-1 text-left text-[11px] transition-all ${
+                      isRoot
+                        ? 'border-brand-600 bg-brand-50 text-brand-900 font-semibold ring-1 ring-brand-500'
+                        : impact
+                        ? 'border-blue-300 bg-blue-50/60 text-blue-900'
+                        : 'border-ws-200 bg-ws-50 text-ws-700 hover:border-ws-300'
+                    } ${node.restricted ? 'opacity-40 cursor-not-allowed' : ''}`}
+                    title={node.restricted ? 'Restricted' : (node.deliverable ?? node.work_id)}
+                  >
+                    <span className="font-semibold">{node.restricted ? 'Restricted' : node.work_id}</span>
+                    {impact && !isRoot && (
+                      <span className="ml-1 text-[10px] text-blue-700">({impact.kind})</span>
+                    )}
+                  </button>
+                )
+              })}
+            </div>
+            {root && simulatedBlast.length > 0 && (
+              <div className="pt-2 border-t border-ws-100 text-[11px] text-ws-600 space-y-1">
+                <div className="flex flex-wrap gap-3">
+                  <span>
+                    Direct: <strong>{simulatedBlast.filter((i) => i.kind === 'direct').length}</strong>
+                  </span>
+                  <span>
+                    Indirect: <strong>{simulatedBlast.filter((i) => i.kind === 'indirect').length}</strong>
+                  </span>
+                  <span>
+                    Teams:{' '}
+                    <strong>
+                      {[...new Set(simulatedBlast.map((i) => graph.nodes.find((n) => n.work_id === i.work_id)?.team).filter(Boolean))].join(', ')}
+                    </strong>
+                  </span>
+                </div>
+                <p>
+                  Expected notification recipients:{' '}
+                  <strong className="text-ws-900">
+                    {[...new Set(simulatedBlast.filter((i) => i.notify_owner).map((i) => i.owner_id))].join(', ') || 'None'}
+                  </strong>
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
         {message && <p role="alert" className="whitespace-pre-line text-sm text-danger-700">{message}</p>}
 
         <p className="text-xs text-ws-500">
@@ -448,7 +623,8 @@ const DecisionWorkflowDrawer: React.FC<{ id: string | null; onClose: () => void;
   const { data: detail, error, isLoading, mutate } = useDecision(id)
   const { user, employees, byId } = useSession()
   const [tab, setTab] = useState('Overview')
-  const [confirm, setConfirm] = useState<'approve' | 'reverse' | 'process' | null>(null)
+  const [confirm, setConfirm] = useState<'approve' | 'reverse' | 'process' | 'delete' | null>(null)
+  const [actionBusy, setActionBusy] = useState(false)
   const [reason, setReason] = useState('')
   const [previewOpen, setPreviewOpen] = useState(false)
   const { data: preview } = usePreview(id, previewOpen || tab === 'Impact' || detail?.decision.status === 'Draft')
@@ -465,7 +641,7 @@ const DecisionWorkflowDrawer: React.FC<{ id: string | null; onClose: () => void;
   const canAck = Boolean(canManage && (canManage.approve || canManage.process || canManage.reverse))
   const { data: acknowledgements = [] } = useAcknowledgements(id, tab === 'Pending acknowledgements' && canAck)
   const { data: explanation, error: explainErrorResult, isLoading: explaining, trigger: explain } = useExplain(tab === 'Explain' ? id : null)
-  const { approve, processDecision, reverse } = useRippleActions()
+  const { approve, processDecision, reverse, removeDecision } = useRippleActions()
   const toast = useRippleToast()
 
   useEffect(() => {
@@ -478,26 +654,40 @@ const DecisionWorkflowDrawer: React.FC<{ id: string | null; onClose: () => void;
   const detailDecision = detail?.decision
 
   const confirmAction = async () => {
-    if (!id || !confirm) return
+    if (!id || !confirm || actionBusy) return
+    setActionBusy(true)
     try {
       if (confirm === 'approve') {
         const result = await approve(id)
+        const notifs = result.notifications ?? []
         toast.success(
           'Decision approved',
-          `${result.notifications.length} notifications created · ${result.notifications.filter((n) => n.content.redacted).length} redacted`
+          `${notifs.length} notifications created · ${notifs.filter((n) => Boolean(n.content?.redacted)).length} redacted`
         )
+        await mutate(result, { revalidate: false })
+        setTab('Impact')
       } else if (confirm === 'process') {
-        await processDecision(id)
+        const result = await processDecision(id)
         toast.success('Decision processed', 'Impacts computed and notifications created.')
+        await mutate(result, { revalidate: false })
+        setTab('Impact')
+      } else if (confirm === 'delete') {
+        await removeDecision(id)
+        toast.success('Decision removed', `${id} and its notifications were deleted.`)
+        setConfirm(null)
+        onClose()
+        return
       } else {
         const result = await reverse(id, reason || undefined)
         toast.success('Decision reversed', `Reversal decision ${result.decision.decision_id} created.`)
+        await mutate()
       }
-      await mutate()
+      setConfirm(null)
     } catch (e) {
       toast.error('Action failed', explainError(e instanceof ApiError ? e : new Error(String(e))))
+    } finally {
+      setActionBusy(false)
     }
-    setConfirm(null)
   }
 
   const tabs = [
@@ -514,7 +704,7 @@ const DecisionWorkflowDrawer: React.FC<{ id: string | null; onClose: () => void;
   const isDraft = detailDecision?.status === 'Draft'
   const displayImpacts: ImpactItem[] = isDraft ? (preview?.impact ?? []) : (detail?.impact ?? [])
   const displayExcluded = isDraft ? (preview?.excluded ?? []) : (detail?.excluded ?? [])
-  const displayNotifications = isDraft ? (preview?.notifications ?? []) : (detail?.notifications ?? [])
+  const displayNotifications = detail?.notifications ?? []
   const displayAudit: AuditEvent[] = (detail?.audit_events && detail.audit_events.length > 0) ? detail.audit_events : audit
 
   return (
@@ -573,6 +763,11 @@ const DecisionWorkflowDrawer: React.FC<{ id: string | null; onClose: () => void;
               <span title="Revision is not available yet (501)">
                 <Button size="sm" variant="secondary" disabled>Revise</Button>
               </span>
+            )}
+            {detail.decision.decision_id.startsWith('D') && canAck && (
+              <Button size="sm" variant="danger" onClick={() => setConfirm('delete')}>
+                Remove
+              </Button>
             )}
             <Button
               size="sm"
@@ -881,18 +1076,29 @@ const DecisionWorkflowDrawer: React.FC<{ id: string | null; onClose: () => void;
 
           <ConfirmDialog
             open={Boolean(confirm)}
-            onClose={() => setConfirm(null)}
+            onClose={() => { if (!actionBusy) setConfirm(null) }}
             onConfirm={confirmAction}
-            title={confirm === 'approve' ? 'Approve this decision?' : confirm === 'reverse' ? 'Reverse this decision?' : 'Process this decision?'}
+            loading={actionBusy}
+            title={
+              confirm === 'approve'
+                ? 'Approve this decision?'
+                : confirm === 'reverse'
+                ? 'Reverse this decision?'
+                : confirm === 'delete'
+                ? 'Remove this decision?'
+                : 'Process this decision?'
+            }
             message={
               confirm === 'approve'
                 ? `The server will approve this draft and create notifications: ${preview?.impact?.length ?? 0} affected work items, ${preview?.recipients?.length ?? 0} recipients (${preview?.notifications?.filter((n) => n.content.redacted).length ?? 0} redacted).`
                 : confirm === 'reverse'
                 ? 'This creates a reversal decision and reconciles existing notifications.'
+                : confirm === 'delete'
+                ? `This permanently deletes ${id} and all notifications/impacts generated by it so you can re-run the demo.`
                 : 'Process this approved decision and compute its impact records.'
             }
-            confirmLabel={confirm === 'reverse' ? 'Reverse' : confirm === 'approve' ? 'Approve' : 'Process'}
-            danger={confirm === 'reverse'}
+            confirmLabel={confirm === 'reverse' ? 'Reverse' : confirm === 'approve' ? 'Approve' : confirm === 'delete' ? 'Remove' : 'Process'}
+            danger={confirm === 'reverse' || confirm === 'delete'}
           />
         </div>
       ) : null}

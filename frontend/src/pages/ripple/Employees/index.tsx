@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import useSWR from 'swr'
 import { Download, Search, X } from 'lucide-react'
 import { api } from '@/api/client'
@@ -11,12 +12,21 @@ type Tab = 'employees' | 'teams' | 'org'
 const csvCell = (value: string) => `"${value.replace(/"/g, '""')}"`
 
 const Employees: React.FC = () => {
+  const [params] = useSearchParams()
   const { user } = useSession()
   const [tab, setTab] = useState<Tab>('employees')
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<Employee | null>(null)
   const { data: employees = [], error, mutate, isLoading } = useSWR(user ? 'employees' : null, () => api.getEmployees())
   const { data: org } = useSWR(user ? ['org-summary', user.employee_id] : null, () => api.getOrgSummary())
+
+  useEffect(() => {
+    const empParam = params.get('emp')
+    if (empParam && employees.length > 0) {
+      const found = employees.find((e) => e.employee_id === empParam)
+      if (found) setSelected(found)
+    }
+  }, [params, employees])
   const teams = useMemo(() => [...new Set(employees.map((employee) => employee.team))].sort(), [employees])
   const filtered = employees.filter((employee) => `${employee.employee_id} ${employee.team} ${employee.role} ${employee.clearance}`.toLowerCase().includes(query.toLowerCase()))
   const byManager = useMemo(() => employees.reduce<Record<string, Employee[]>>((groups, employee) => {
